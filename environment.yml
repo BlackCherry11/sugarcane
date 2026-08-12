@@ -1,0 +1,17 @@
+name: hsi
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - rasterio
+  - geopandas
+  - xarray
+  - folium
+  - matplotlib
+  - scikit-learn
+  - pip
+  - pip:
+    - geemap
+    - earthengine-api
+    - streamlit
+    - torch

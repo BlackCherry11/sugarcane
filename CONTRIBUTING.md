@@ -1,0 +1,72 @@
+# Contributing to Lumora
+
+---
+
+## Workflow
+
+1. Branch from `dev`, not `main` (create `dev` first if it doesn't exist yet)
+2. Name branches: `feature/your-feature` or `fix/your-fix`
+3. One experiment or pipeline stage per notebook where possible
+4. Update `Progress.md` after any meaningful milestone
+5. Open a PR into `dev` when ready (even solo, this keeps history clean)
+
+---
+
+## Adding a Notebook or Script
+
+- Reusable logic goes in `scripts/`, not buried in a notebook
+- Exploratory/one-off work stays in `notebooks/`
+- Save any quantitative results to `results/` as a `.json` file
+- Update `Progress.md`
+
+---
+
+## Environment Changes
+
+### Update the environment
+```bash
+conda env update -f environment.yml --prune
+```
+
+### Export the lockfile after any change
+```bash
+conda env export --no-builds > environment.lock.yml
+```
+
+### Commit both files together
+```bash
+git add environment.yml environment.lock.yml
+git commit -m "chore: update environment dependencies"
+```
+
+---
+
+## Commit Convention
+
+Every commit message follows this format:
+
+type: short description in present tense
+
+| Type | When to use |
+|------|-------------|
+| `feat` | Adding something new (pipeline stage, model, script) |
+| `fix` | Fixing something broken |
+| `docs` | README, CONTRIBUTING, Progress.md |
+| `results` | Logging experiment/validation outcomes |
+| `refactor` | Restructuring code, no behavior change |
+| `chore` | Environment, .gitignore, tooling, data folder setup |
+
+---
+
+## Platform Notes
+
+### Mac (Apple Silicon)
+Conda environment: `hsi`, Python 3.11. Run scripts from the terminal with
+`conda activate hsi` rather than an IDE's Run button, to avoid interpreter
+mismatches.
+
+### CRS Reminders
+- AOI shapefiles: EPSG:4326 (WGS84 lat/lon)
+- Downloaded Sentinel-2 scenes: EPSG:32737 (UTM Zone 37S) — reproject anything
+  before combining layers that don't match.
+
