@@ -29,8 +29,8 @@ for month in target_months:
                       .sort('CLOUDY_PIXEL_PERCENTAGE'))
 
         n = collection.size().getInfo()
-        scene_list = collection.toList(min(n, 5))  # top 5 lowest-cloud per year/month
-        for i in range(min(n, 5)):
+        scene_list = collection.toList(min(n, 15))  # top 5 lowest-cloud per year/month
+        for i in range(min(n, 15)):
             img = ee.Image(scene_list.get(i))
             date = img.date().format('YYYY-MM-dd').getInfo()
             cloud = img.get('CLOUDY_PIXEL_PERCENTAGE').getInfo()
