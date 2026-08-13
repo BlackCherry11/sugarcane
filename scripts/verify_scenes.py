@@ -1,7 +1,8 @@
 import ee
 ee.Initialize(project='project-13ea4bd3-bb0c-4895-8d6')
 
-aoi_ee = ee.Geometry.Rectangle([39.3478137, -6.23202703, 39.4021863, -6.17797297])
+from config import AOI_BOUNDS
+aoi_ee = ee.Geometry.Rectangle(AOI_BOUNDS)
 
 # Expected from original candidate list
 expected = {

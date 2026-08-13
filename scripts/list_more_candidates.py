@@ -1,7 +1,9 @@
 import ee
-ee.Initialize(project='project-13ea4bd3-bb0c-4895-8d6')
+from config import GEE_PROJECT_ID
+ee.Initialize(project=GEE_PROJECT_ID)
 
-aoi_ee = ee.Geometry.Rectangle([39.3478137, -6.23202703, 39.4021863, -6.17797297])
+from config import AOI_BOUNDS
+aoi_ee = ee.Geometry.Rectangle(AOI_BOUNDS)
 
 already_tried = {
     '2025-12-12', '2026-07-23', '2025-01-09', '2025-11-30',
