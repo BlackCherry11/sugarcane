@@ -1,5 +1,9 @@
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ee
-ee.Initialize(project='project-13ea4bd3-bb0c-4895-8d6')
+from config import GEE_PROJECT_ID
+ee.Initialize(project=GEE_PROJECT_ID)
 
 from config import AOI_BOUNDS
 aoi_ee = ee.Geometry.Rectangle(AOI_BOUNDS)

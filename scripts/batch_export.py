@@ -1,7 +1,9 @@
 import ee
 import csv
 from datetime import datetime, timedelta
-
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import GEE_PROJECT_ID
 ee.Initialize(project=GEE_PROJECT_ID)
 

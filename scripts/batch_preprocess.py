@@ -3,6 +3,10 @@ import os
 import shutil
 from preprocess_pipeline import preprocess_scene
 
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 csv_path = "data/candidate_scenes.csv"
 raw_dir = "data/raw"
 output_dir = "data/processed"
