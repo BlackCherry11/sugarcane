@@ -1,5 +1,6 @@
 import csv
 import os
+import shutil
 from preprocess_pipeline import preprocess_scene
 
 csv_path = "data/candidate_scenes.csv"
@@ -36,7 +37,10 @@ for r in rows:
         r['decision'] = 'discard'
         print(f"  -> DISCARD ({masked_pct}% > {DISCARD_THRESHOLD}% threshold), removing raw + processed files")
 
-        os.remove(raw_path)
+        discard_dir = f"{raw_dir}/discarded"
+        os.makedirs(discard_dir, exist_ok=True)
+        shutil.move(raw_path, f"{discard_dir}/{scene_name}.tif")
+
         for sf in ['preprocessed', 'ndvi', 'ndwi', 'ndre', 'evi']:
             f_path = f"{output_dir}/{sf}/{scene_name}.tif"
             if os.path.exists(f_path):
