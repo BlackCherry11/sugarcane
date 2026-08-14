@@ -10,8 +10,6 @@ Running log of milestones for the Lumora project.
 - Registered on all four data portals; GEE pipeline verified end-to-end
 - AOI finalized: south-central Unguja, 6x6 km, validated for cropland
 - First Sentinel-2 scene downloaded and verified (Jan 2025, <7% cloud)
-- Literature review (5 paper summaries) and spectral band diagram
-  explicitly deprioritized — dropped from active scope
 
 ## Week 3-4: Preprocessing Pipeline & Scene Collection
 
@@ -75,7 +73,4 @@ instead of waiting on field access.
 - Random Forest baseline (Phase 2, Weeks 6-8): train on
   `labelled_dataset.csv`, tune via GridSearchCV, evaluate accuracy/
   Kappa/per-class F1/confusion matrix, plot feature importance
-- Literature review (crop classification, flood mapping) — still
-  deprioritized, needed eventually to support proxy-label threshold
-  citations in methodology
 - Real ground truth collection whenever field access resumes
