@@ -1,0 +1,96 @@
+{
+  "date": "2026-08-14",
+  "stage": "proxy_labelling_and_training_data_prep",
+  "reason": "Field ground truth collection not currently possible; literature-threshold proxy labels used as placeholder for training data prep (roadmap Week 5 deliverable)",
+  "proxy_class_thresholds": {
+    "healthy": "NDVI > 0.6 and NDRE > 0.3",
+    "stressed": "NDVI 0.3-0.6, OR (NDVI > 0.6 and NDRE < 0.3)",
+    "bare_soil": "NDVI < 0.2",
+    "water": "NDWI > 0.3"
+  },
+  "sampling": {
+    "script": "scripts/build_proxy_labels.py",
+    "scenes_used": [
+      "S2_20250109", "S2_20251212", "S2_20250524",
+      "S2_20250315", "S2_20251205", "S2_20260404", "S2_20251120"
+    ],
+    "num_scenes": 7,
+    "target_points_per_class_per_scene": 300,
+    "min_pixel_spacing": 3
+  },
+  "raw_sample_output": {
+    "total_points": 6315,
+    "by_class": {
+      "healthy": 2100,
+      "stressed": 2100,
+      "bare_soil": 2100,
+      "water": 15
+    },
+    "notes": "water: only 15 points returned across all 7 scenes (one scene, S2_20260404, returned zero) -- AOI has minimal open water coverage"
+  },
+  "cleanup_steps": [
+    {
+      "step": "drop_water_class",
+      "points_removed": 15,
+      "reason": "Insufficient points to train or validate on; excluded due to AOI data scarcity, not by design"
+    },
+    {
+      "step": "drop_bare_soil_boundary_anomalies",
+      "points_removed": 26,
+      "reason": "Negative NDVI values (some with NDWI approaching 0.3 water threshold); same coordinates recurred across multiple scene dates, concentrated in S2_20250524 (May) -- interpreted as a real small wet-soil/pond/irrigation feature at AOI edge, not a script error. Dropped for label cleanliness."
+    }
+  ],
+  "final_proxy_labelled_dataset": {
+    "path": "data/processed/proxy_labels/proxy_labels_final.csv",
+    "total_points": 6274,
+    "by_class": {
+      "healthy": 2100,
+      "stressed": 2100,
+      "bare_soil": 2074
+    }
+  },
+  "training_dataset_build": {
+    "script": "scripts/build_training_dataset.py",
+    "features": [
+      "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B8A", "B11", "B12",
+      "ndvi", "ndre", "ndwi", "evi"
+    ],
+    "spatial_split_method": "grid-block assignment (whole blocks to train/val/test, not random points) to prevent adjacent-pixel leakage",
+    "split_attempts": [
+      {
+        "grid_size": "6x6",
+        "num_blocks": 36,
+        "split_sizes": {"train": 4771, "val": 761, "test": 742},
+        "class_balance_by_split": {
+          "train": {"bare_soil": 1779, "healthy": 1382, "stressed": 1610},
+          "val": {"bare_soil": 168, "healthy": 324, "stressed": 269},
+          "test": {"bare_soil": 127, "healthy": 394, "stressed": 221}
+        },
+        "outcome": "rejected -- test split skewed (53% healthy vs ~33% expected), a few spatially homogeneous blocks dominated random block assignment"
+      },
+      {
+        "grid_size": "10x10",
+        "num_blocks": 100,
+        "split_sizes": {"train": 4535, "val": 850, "test": 889},
+        "class_balance_by_split": {
+          "train": {"bare_soil": 1562, "healthy": 1445, "stressed": 1528},
+          "val": {"bare_soil": 243, "healthy": 335, "stressed": 272},
+          "test": {"bare_soil": 269, "healthy": 320, "stressed": 300}
+        },
+        "outcome": "accepted -- class balance close to even across all splits"
+      }
+    ],
+    "final_output": {
+      "path": "data/processed/training_data/labelled_dataset.csv",
+      "total_rows": 6274,
+      "split_sizes": {"train": 4535, "val": 850, "test": 889}
+    }
+  },
+  "caveats_for_methodology_writeup": [
+    "Labels are literature-threshold-derived proxy labels, not field-verified ground truth",
+    "Threshold values need 2-3 literature citations to support before finalizing methodology section",
+    "Water class entirely excluded from training data due to AOI data scarcity (15 raw points)",
+    "26 bare_soil points with anomalous spectral signatures dropped as likely a real small wet-soil feature, not noise",
+    "Should be replaced or supplemented with real field-collected ground truth once field access resumes"
+  ]
+}
