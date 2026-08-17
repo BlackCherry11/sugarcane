@@ -200,6 +200,7 @@ dependencies:
       - httplib2==0.32.0
       - httptools==0.8.0
       - httpx==0.28.1
+      - imageio==2.37.4
       - ipyevents==2.0.4
       - ipyfilechooser==0.6.0
       - ipykernel==7.3.0

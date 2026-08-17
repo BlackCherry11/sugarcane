@@ -16,3 +16,4 @@ dependencies:
     - streamlit
     - torch
     - streamlit-folium
+    - imageio
