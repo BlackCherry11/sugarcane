@@ -7,4 +7,5 @@ __pycache__/
 notes.md
 .vscode/
 config.py
-models/notebooks/first_scene_check.qgz
+models/
+notebooks/first_scene_check.qgz
