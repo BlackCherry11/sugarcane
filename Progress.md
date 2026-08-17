@@ -68,9 +68,61 @@ instead of waiting on field access.
   will replace/supplement proxy labels through the same pipeline when
   available
 
+## Week 6-8: Baseline Modelling, Validation & Deep Learning (2026-08-15)
+
+- Built `train_baseline_rf.py` — trained Random Forest on two feature
+  sets: `full_with_indices` (includes ndvi/ndre/ndwi, val accuracy
+  1.0000 — label leakage, kept only as a sanity check) and
+  `leakage_safe` (10 raw bands + evi only, val accuracy 0.9929)
+- Tuned `leakage_safe` model via GridSearchCV (PredefinedSplit
+  respecting the spatial-block split). Best params: `max_depth=None,
+  min_samples_leaf=1, n_estimators=100`
+- **Test-set result:** accuracy 0.9865, Cohen's Kappa 0.9797. Only
+  confusion is healthy↔stressed (12 pixels total) — expected, given
+  `stressed` includes a red-edge-only boundary case. `bare_soil`
+  perfectly separated
+- Feature importance: EVI (0.295) and B4/red band (0.281) dominate —
+  consistent with chlorophyll absorption and vegetation vigor
+- Built `classify_scene.py` — applied model to full scene `S2_20251212`
+  (0% masked): 74.59% healthy, 22.81% stressed, 2.61% bare_soil.
+  Visually checked in QGIS
+- **Limitation found:** `stressed` class picks up built-up/settlement
+  pixels in the southern AOI corner — no land-cover mask applied before
+  proxy-label sampling. Documented as a known limitation, not fixed
+  yet; proper fix (ESA WorldCover mask) deferred to Phase 3
+- Added leave-one-block-out spatial CV (100 folds) to
+  `train_baseline_rf.py`: mean accuracy 0.9903 (std 0.0141), mean Kappa
+  0.9761 — close to the single-split test result, confirming the
+  original split wasn't leaking adjacent-pixel information
+- Added Producer's/User's Accuracy per class, confirming the same
+  healthy↔stressed asymmetry in standard remote-sensing terms
+- Built `train_cnn.py` — 1D CNN in PyTorch (same 11 leakage-safe
+  features as RF): Conv1d(64)→ReLU→Conv1d(128)→ReLU→GlobalAvgPool→
+  FC(64)→FC(3), Adam lr=1e-3, batch 64, early stopping on val loss.
+  Training ran cleanly, early stopping at epoch 71 (best at epoch 61)
+- **CNN test-set result:** accuracy 0.9876, Kappa 0.9814 — essentially
+  at parity with RF (~0.1 point better). Expected given only 11 input
+  features rather than the 200+ band hyperspectral input the CNN
+  architecture is really designed for
+- Wrote up full validation report (`docs/validation_report.md`):
+  hyperparameters, test metrics, confusion matrix, Producer's/User's
+  Accuracy, spatial CV, feature importance, error analysis, RF-vs-CNN
+  comparison, proxy-labelling caveat
+- Friday progress report sent to professor, covering Lumora and
+  ultrasonics track
+- Module 2 (flood detection) deferred per the roadmap's own official
+  End-Wk-8 fallback ("drop flood, go deep on agriculture only") — not
+  a missed deliverable
+- **All four Weeks 6-8 roadmap rows now complete:** RF baseline, 1D
+  CNN, flood detection (deferred per roadmap), model validation
+
 ## Next Up
 
-- Random Forest baseline (Phase 2, Weeks 6-8): train on
-  `labelled_dataset.csv`, tune via GridSearchCV, evaluate accuracy/
-  Kappa/per-class F1/confusion matrix, plot feature importance
-- Real ground truth collection whenever field access resumes
+- Real ground truth collection whenever field access resumes — will
+  replace/supplement proxy labels and trigger a re-train/re-evaluate of
+  both RF and CNN
+- Settlement-mask fix (ESA WorldCover, applied before proxy-label
+  sampling or at prediction time) — Phase 3, not urgent
+- EnMAP mainland Tanzania coverage check — open thread, not urgent;
+  first STAC API query attempt failed (bbox filtering didn't work),
+  needs a corrected query or manual check via EOWEB-GeoPortal
