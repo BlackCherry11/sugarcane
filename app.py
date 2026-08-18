@@ -1,7 +1,9 @@
 """
-Lumora Dashboard - Stage 2: classified map + summary stats + spectral signature on click
+Lumora Dashboard - Stage 3: classified map + summary stats + spectral signature
++ file upload + date selector for keeper scenes
 Run with: streamlit run app.py
 """
+import os
 import streamlit as st
 import rasterio
 import rasterio.warp
@@ -19,7 +21,10 @@ st.set_page_config(page_title="Lumora - Crop Stress Dashboard", layout="wide")
 
 CLASSIFIED_SCENE_PATH = "data/processed/classified/S2_20251212_classified.tif"
 PREPROCESSED_SCENE_PATH = "data/processed/preprocessed/S2_20251212.tif"
+PREPROCESSED_DIR = "data/processed/preprocessed"
 MODEL_PATH = "models/rf_baseline.pkl"
+AVAILABLE_SCENES = ["S2_20250109", "S2_20250315", "S2_20250524", "S2_20251120", "S2_20251205", "S2_20251212", "S2_20260404"]
+
 # Must match the leakage-safe feature order used in train_baseline_rf.py:
 # 10 raw bands + EVI. EVI is band-derived, computed here at classification time.
 FEATURE_BANDS = ['B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B8A', 'B11', 'B12']
@@ -87,6 +92,7 @@ def sample_pixel_spectrum(lat, lon, scene_path):
             return None  # likely a cloud-masked / nodata pixel
         return values
 
+
 def compute_evi(bands_dict):
     """EVI = 2.5 * (NIR - Red) / (NIR + 6*Red - 7.5*Blue + 1), clipped to [-1, 2.5]
     — must match preprocess_pipeline.py exactly."""
@@ -135,15 +141,28 @@ def classify_uploaded_scene(file_bytes, model):
     classified = preds.reshape(h, w)
     return classified, wgs84_bounds, 255, None
 
+
+def classify_local_scene(scene_name, model):
+    """Same as classify_uploaded_scene, but reads a local keeper scene file
+    instead of an uploaded one - lets the date selector reuse the exact same
+    classification logic as the upload path."""
+    path = os.path.join(PREPROCESSED_DIR, f"{scene_name}.tif")
+    with open(path, "rb") as f:
+        file_bytes = f.read()
+    return classify_uploaded_scene(file_bytes, model)
+
+
 st.title("Lumora — Crop Stress Detection Dashboard")
 st.caption("Sentinel-2 based crop-stress classification, Zanzibar AOI")
 st.divider()
+
 uploaded_file = st.file_uploader(
     "Run prediction on a new preprocessed scene (.tif with B2-B12 + description tags)",
     type=["tif", "tiff"],
 )
 
 scene_label = "S2_20251212 (default)"
+active_scene_path = PREPROCESSED_SCENE_PATH  # tracks which scene's spectral data to sample
 
 if uploaded_file is not None:
     model = load_model(MODEL_PATH)
@@ -157,7 +176,27 @@ if uploaded_file is not None:
         st.success(f"Classified {uploaded_file.name} — showing results below.")
 
 st.divider()
-if uploaded_file is None:
+st.subheader("Or select a keeper scene")
+selected_scene = st.selectbox(
+    "Choose a date to classify",
+    options=["(none)"] + AVAILABLE_SCENES,
+    index=0,
+)
+
+if selected_scene != "(none)" and uploaded_file is None:
+    model = load_model(MODEL_PATH)
+    with st.spinner(f"Classifying {selected_scene}..."):
+        new_arr, new_bounds, new_nodata, error = classify_local_scene(selected_scene, model)
+    if error:
+        st.error(error)
+    else:
+        arr, wgs84_bounds, nodata = new_arr, new_bounds, new_nodata
+        scene_label = f"{selected_scene} (from keeper scenes)"
+        active_scene_path = os.path.join(PREPROCESSED_DIR, f"{selected_scene}.tif")
+        st.success(f"Showing {selected_scene}")
+
+st.divider()
+if uploaded_file is None and selected_scene == "(none)":
     arr, wgs84_bounds, nodata = load_classified_scene(CLASSIFIED_SCENE_PATH)
 west, south, east, north = wgs84_bounds
 
@@ -208,7 +247,7 @@ if map_data and map_data.get("last_clicked"):
     click_lat = map_data["last_clicked"]["lat"]
     click_lon = map_data["last_clicked"]["lng"]
 
-    spectrum = sample_pixel_spectrum(click_lat, click_lon, PREPROCESSED_SCENE_PATH)
+    spectrum = sample_pixel_spectrum(click_lat, click_lon, active_scene_path)
 
     if spectrum is not None:
         fig = go.Figure()
