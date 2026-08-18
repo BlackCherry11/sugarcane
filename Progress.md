@@ -28,13 +28,11 @@ Running log of milestones for the Lumora project.
   points to a wet/cloudy season pattern for this AOI, not bad luck
 - EnMAP evaluated via DLR EOC STAC API — only 2 scenes exist over this
   AOI, both ~100% cloud cover. Dropped from the pipeline
-- Sentinel-1 / flood monitoring module explicitly deferred indefinitely
-  — scope narrowed to crop-stress detection only
 - Infrastructure hardening: centralized `config.py`/`config.example.py`,
   fixed script import paths, automated Drive sync via rclone,
   self-cleaning discard logic, scene log spreadsheet sync
 
-## Week 5: Proxy Labelling & Training Data Prep (2026-08-14)
+## Week 5: Proxy Labelling & Training Data Prep
 
 Field ground truth visits aren't currently possible, so training data
 prep proceeded using a literature-threshold proxy-labelling approach
@@ -68,7 +66,7 @@ instead of waiting on field access.
   will replace/supplement proxy labels through the same pipeline when
   available
 
-## Week 6-8: Baseline Modelling, Validation & Deep Learning (2026-08-15)
+## Week 6-8: Baseline Modelling, Validation & Deep Learning
 
 - Built `train_baseline_rf.py` — trained Random Forest on two feature
   sets: `full_with_indices` (includes ndvi/ndre/ndwi, val accuracy
@@ -86,10 +84,15 @@ instead of waiting on field access.
 - Built `classify_scene.py` — applied model to full scene `S2_20251212`
   (0% masked): 74.59% healthy, 22.81% stressed, 2.61% bare_soil.
   Visually checked in QGIS
-- **Limitation found:** `stressed` class picks up built-up/settlement
-  pixels in the southern AOI corner — no land-cover mask applied before
-  proxy-label sampling. Documented as a known limitation, not fixed
-  yet; proper fix (ESA WorldCover mask) deferred to Phase 3
+- **Finding (corrected 2026-08-18):** the `stressed` class forms a
+  dense, structured grid-pattern cluster in the southern AOI. Initially
+  logged as a settlement/built-up labelling limitation requiring a
+  land-cover mask fix. On closer QGIS inspection with the satellite
+  basemap alone (classified layer off), no structures or roads are
+  present — the area is farmland, with the grid pattern coming from
+  field boundaries or irrigation divisions. This is a genuine stressed-
+  cropland cluster, not a labelling artifact. No mask fix needed; see
+  Week 9-10 entry below for the correction and its downstream effects
 - Added leave-one-block-out spatial CV (100 folds) to
   `train_baseline_rf.py`: mean accuracy 0.9903 (std 0.0141), mean Kappa
   0.9761 — close to the single-split test result, confirming the
@@ -108,21 +111,59 @@ instead of waiting on field access.
   hyperparameters, test metrics, confusion matrix, Producer's/User's
   Accuracy, spatial CV, feature importance, error analysis, RF-vs-CNN
   comparison, proxy-labelling caveat
-- Friday progress report sent to professor, covering Lumora and
-  ultrasonics track
 - Module 2 (flood detection) deferred per the roadmap's own official
   End-Wk-8 fallback ("drop flood, go deep on agriculture only") — not
   a missed deliverable
 - **All four Weeks 6-8 roadmap rows now complete:** RF baseline, 1D
   CNN, flood detection (deferred per roadmap), model validation
 
-## Next Up
+## Week 9-10: Dashboard, Publication Maps & Visualization
 
-- Real ground truth collection whenever field access resumes — will
-  replace/supplement proxy labels and trigger a re-train/re-evaluate of
-  both RF and CNN
-- Settlement-mask fix (ESA WorldCover, applied before proxy-label
-  sampling or at prediction time) — Phase 3, not urgent
-- EnMAP mainland Tanzania coverage check — open thread, not urgent;
-  first STAC API query attempt failed (bbox filtering didn't work),
-  needs a corrected query or manual check via EOWEB-GeoPortal
+- Built `app.py`, a Streamlit dashboard: Folium map with street/
+  satellite basemap toggle, classified-scene raster overlay, live
+  summary statistics (%healthy/%stressed/%bare_soil), spectral
+  signature plot for clicked pixels (reads directly from the
+  preprocessed 10-band raster), file upload for classifying a new
+  preprocessed scene on the fly, and a date selector to classify-and-
+  view any of the 7 keeper scenes on demand
+- No module selector needed (flood dropped per Weeks 3-4 scope
+  decision) — dashboard is agriculture-only by design
+- Fixed three real bugs during the build: an unconditional default-
+  scene reload was silently overwriting upload/date-selector results;
+  the spectral signature panel was hardcoded to always read December's
+  data regardless of which scene was displayed; the RF model's string
+  class-label output needed mapping to the same integer codes
+  `classify_scene.py` uses before the dashboard's colormap/stats logic
+  could read it
+- Built the publication-quality classified map in QGIS: 220×220mm
+  square layout (matches the AOI's square footprint), north arrow,
+  scale bar, manually-curated legend (3 classes only — auto-sync
+  legend initially pulled in every loaded layer and unused palette
+  indices, cleaned up), coordinate grid with decimal-degree labels on
+  all 4 sides, and a data source attribution line (added after an
+  initial review caught it was missing). Exported at 300 DPI as PNG
+  and PDF to `docs/`
+- Built `scripts/make_ndvi_animation.py`: renders all 7 keeper scenes'
+  NDVI with a fixed color scale (so color is comparable across frames)
+  and a burned-in date label (since the 7 scenes are unevenly spaced
+  in time — gaps of 2-8 months, reflecting the known discard rate),
+  stitched into `docs/ndvi_timeseries.gif`. Hit and fixed two bugs:
+  the deprecated `matplotlib.cm.get_cmap()` API (replaced with
+  `plt.colormaps[name]`), and unreliable per-frame GIF timing via
+  `imageio.mimsave` (frames played far faster than the specified
+  duration regardless of value — switched to PIL's `save_all`, which
+  uses an unambiguous milliseconds unit and worked correctly)
+- Captured dashboard screenshots to `docs/dashboard_screenshots/`:
+  default view, spectral signature in use, date selector in use, file
+  upload success state
+- **Correction (2026-08-18):** re-examined the "settlement limitation"
+  finding from Week 6-8 while planning a second publication map meant
+  to illustrate it. Visual check in QGIS (satellite basemap only, no
+  structures or roads visible in the grid-pattern area) showed it's
+  farmland, not settlement. The planned second publication map (originally meant to show the
+  settlement overlap) was not built, since its premise no longer
+  holds — a different second map (e.g. static NDVI snapshot, or a
+  zoomed figure on this cluster if its cause gets investigated later)
+  remains a lower-priority open item
+- **Roadmap Weeks 9-10 functionally complete** (dashboard, publication
+  map, NDVI animation, screenshot documentation).
