@@ -9,6 +9,12 @@ dependencies:
   - folium
   - matplotlib
   - scikit-learn
+    - shapely
+  - rasterio
+  - pyproj
+  - h5py
+  - scikit-image
+  - scipy
   - pip
   - pip:
     - geemap
@@ -17,3 +23,5 @@ dependencies:
     - torch
     - streamlit-folium
     - imageio
+    - asf_search
+    - earthaccess
