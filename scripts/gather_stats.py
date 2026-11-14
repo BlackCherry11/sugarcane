@@ -13,6 +13,8 @@ print(f"{'scene_name':<14} {'masked%':>8} {'ndvi':>8} {'ndwi':>8} {'ndre':>8} {'
 for r in rows:
     scene_name = r['scene_name']
     raw_path = f"{raw_dir}/{scene_name}.tif"
+    if r['decision'] != 'keep':
+        continue
 
     with rasterio.open(raw_path) as src:
         data = src.read()
