@@ -2,25 +2,24 @@ name: hsi
 channels:
   - conda-forge
 dependencies:
-  - python=3.11
+  - python=3.12
   - rasterio
   - geopandas
   - xarray
   - folium
   - matplotlib
   - scikit-learn
-    - shapely
-  - rasterio
+  - shapely
   - pyproj
   - h5py
   - scikit-image
   - scipy
+  - pytorch
   - pip
   - pip:
     - geemap
     - earthengine-api
     - streamlit
-    - torch
     - streamlit-folium
     - imageio
     - asf_search
