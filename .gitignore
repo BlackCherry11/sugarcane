@@ -8,4 +8,5 @@ notes.md
 .vscode/
 config.py
 models/
-notebooks/first_scene_check.qgz*.qgz
+notebooks/first_scene_check.qgz
+*.qgz
