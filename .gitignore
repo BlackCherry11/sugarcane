@@ -1,5 +1,11 @@
 data/raw/
-data/processed/
+data/processed/*
+!data/processed/dashboard/
+!data/processed/fields_ndvi_hv_comparison.csv
+data/processed/dashboard/*
+!data/processed/dashboard/mahonda_blocks_fields.geojson
+!data/processed/dashboard/mahonda_hv_fields.csv
+!data/processed/dashboard/mahonda_ndvi_fields.csv
 *.tif
 __pycache__/
 .ipynb_checkpoints/
@@ -10,3 +16,5 @@ config.py
 models/
 notebooks/first_scene_check.qgz
 *.qgz
+.streamlit/
+
