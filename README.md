@@ -4,14 +4,14 @@ Crop-stress detection and flood monitoring in Zanzibar and coastal Tanzania usin
 Sentinel-2 and EnMAP satellite imagery, spectral indices (NDVI, NDWI, NDRE, EVI),
 and Random Forest / CNN models.
 
-## Setup
+## Setup (Local Research Environment)
 
 ```bash
-conda env create -f environment.yml
+conda env create -f environment.dev.yml
 conda activate hsi
 ```
 
-For an exact reproducible snapshot instead, use `environment.lock.yml`.
+For an exact reproducible snapshot instead, use `environment.lock.dev.yml`. For lightweight web deployment (e.g. Streamlit Cloud), `requirements.txt` is used.
 
 ## Project Structure
 

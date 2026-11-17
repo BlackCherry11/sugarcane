@@ -25,17 +25,17 @@
 
 ### Update the environment
 ```bash
-conda env update -f environment.yml --prune
+conda env update -f environment.dev.yml --prune
 ```
 
 ### Export the lockfile after any change
 ```bash
-conda env export --no-builds > environment.lock.yml
+conda env export --no-builds > environment.lock.dev.yml
 ```
 
 ### Commit both files together
 ```bash
-git add environment.yml environment.lock.yml
+git add environment.dev.yml environment.lock.dev.yml
 git commit -m "chore: update environment dependencies"
 ```
 
