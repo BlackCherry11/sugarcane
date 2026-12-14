@@ -1,80 +1,80 @@
-field_id,hv_drop_db,ndvi_drop,hv_window,ndvi_window,hv_width_d,ndvi_width_d,gap_days,corr,real_drop,n_clear
-1,-1.4,-0.43,17 Jul-10 Aug,02 Aug-19 Aug,24,17,-12.5,0.71,False,3
-2,-0.8,-0.17,23 Jun-05 Jul,03 Jun-02 Aug,12,60,-4.0,0.11,False,5
-3,-0.7,-0.24,05 Jul-17 Jul,02 Aug-07 Aug,12,5,-24.5,0.13,False,10
-4,-0.5,-0.09,05 Jul-17 Jul,28 Jun-17 Aug,12,50,-12.0,-0.3,False,10
-5,-3.1,-0.37,10 Aug-22 Aug,02 Aug-17 Aug,12,15,6.5,0.81,True,9
-6,-1.4,-0.23,15 Sep-27 Sep,02 Aug-17 Aug,12,15,42.5,-0.2,False,9
-7,-1.2,-0.33,23 Jun-05 Jul,18 Jun-02 Aug,12,45,-11.5,0.55,False,8
-8,-1.3,-0.43,09 Oct-21 Oct,02 Aug-17 Aug,12,15,66.5,0.6,False,6
-9,-0.8,-0.03,05 Jul-17 Jul,06 Sep-08 Sep,12,2,-58.0,-0.11,False,8
-10,-1.2,-0.25,05 Jul-17 Jul,28 Jun-19 Aug,12,52,-13.0,0.34,False,7
-11,-3.6,-0.37,10 Aug-22 Aug,28 Jun-17 Aug,12,50,24.0,0.76,True,10
-12,-2.1,-0.17,09 Oct-21 Oct,28 Oct-31 Oct,12,3,-14.5,0.2,False,10
-13,-0.9,-0.17,15 Sep-27 Sep,03 Jun-28 Jun,12,25,97.5,0.78,False,10
-14,-1.3,-0.36,09 Oct-21 Oct,02 Aug-17 Aug,12,15,66.5,0.52,False,9
-15,-1.0,-0.19,05 Jul-17 Jul,12 Aug-19 Aug,12,7,-35.5,0.8,False,11
-16,-0.6,-0.03,05 Jul-17 Jul,08 Sep-16 Sep,12,8,-63.0,0.52,False,8
-17,-1.1,-0.24,23 Jun-05 Jul,18 Sep-06 Oct,12,18,-90.0,0.8,False,12
-18,-1.1,-0.1,05 Jul-17 Jul,28 Jun-02 Aug,12,35,-4.5,0.3,False,9
-19,-0.7,-0.29,23 Jun-05 Jul,06 Sep-18 Sep,12,12,-75.0,0.31,False,8
-20,-1.1,-0.07,05 Jul-17 Jul,18 Jun-20 Jun,12,2,22.0,-0.78,False,11
-21,-0.9,-0.27,15 Sep-27 Sep,19 Aug-01 Sep,12,13,26.5,0.04,False,11
-22,-1.0,-0.12,23 Jun-05 Jul,16 Oct-28 Oct,12,12,-115.0,0.2,False,13
-23,-0.6,-0.19,23 Jun-05 Jul,16 Oct-28 Oct,12,12,-115.0,0.51,False,12
-24,-0.7,-0.12,23 Jun-05 Jul,16 Sep-01 Oct,12,15,-86.5,-0.19,False,12
-25,-0.7,-0.17,23 Jun-05 Jul,12 Aug-19 Aug,12,7,-47.5,-0.15,False,13
-26,-3.0,-0.14,22 Aug-03 Sep,19 Aug-06 Sep,12,18,0.0,0.83,False,11
-27,-1.8,-0.26,15 Sep-27 Sep,12 Aug-19 Aug,12,7,36.5,0.55,False,12
-28,-0.8,-0.03,23 Jun-05 Jul,28 Jun-13 Jul,12,15,-6.5,0.57,False,9
-29,-0.6,-0.13,23 Jun-05 Jul,18 Sep-16 Oct,12,28,-95.0,-0.23,False,11
-30,-1.7,-0.28,05 Jul-17 Jul,28 Jun-18 Jul,12,20,3.0,0.9,False,10
-31,-0.7,-0.03,05 Jul-17 Jul,28 Jun-17 Aug,12,50,-12.0,0.67,False,8
-32,-0.8,-0.12,05 Jul-17 Jul,28 Jun-17 Aug,12,50,-12.0,0.58,False,8
-33,-1.4,-0.09,23 Jun-05 Jul,18 Sep-16 Oct,12,28,-95.0,0.75,False,7
-34,-0.9,-0.04,22 Aug-03 Sep,06 Sep-08 Sep,12,2,-10.0,0.58,False,12
-35,-1.2,-0.16,17 Jul-10 Aug,13 Jul-20 Jul,24,7,12.5,0.64,False,10
-36,-0.9,-0.06,05 Jul-17 Jul,08 Sep-16 Sep,12,8,-63.0,0.12,False,10
-37,-1.6,-0.38,10 Aug-22 Aug,12 Aug-17 Aug,12,5,1.5,0.86,False,9
-38,-1.6,-0.37,10 Aug-22 Aug,12 Aug-17 Aug,12,5,1.5,0.79,False,9
-39,-1.1,-0.1,05 Jul-17 Jul,12 Aug-17 Aug,12,5,-34.5,0.56,False,9
-40,-1.0,-0.09,17 Jul-10 Aug,12 Aug-17 Aug,24,5,-16.5,-0.24,False,10
-41,-1.5,-0.3,22 Aug-03 Sep,17 Aug-06 Sep,12,20,1.0,0.93,False,9
-42,-1.7,-0.48,23 Jun-05 Jul,03 Jun-02 Aug,12,60,-4.0,0.69,False,6
-43,-1.0,-0.33,05 Jul-17 Jul,28 Jun-13 Jul,12,15,5.5,0.36,False,13
-44,-1.1,-0.28,15 Sep-27 Sep,20 Jul-02 Aug,12,13,56.5,0.41,False,13
-45,-0.5,-0.09,15 Sep-27 Sep,18 Jul-20 Jul,12,2,64.0,0.54,False,12
-46,-2.5,-0.28,17 Jul-10 Aug,28 Jul-02 Aug,24,5,-1.5,0.76,False,12
-47,-1.1,-0.14,05 Jul-17 Jul,02 Aug-07 Aug,12,5,-24.5,0.49,False,11
-48,-0.8,-0.12,10 Aug-22 Aug,12 Aug-17 Aug,12,5,1.5,0.62,False,9
-49,-1.0,-0.13,05 Jul-17 Jul,18 Jul-17 Aug,12,30,-22.0,0.39,False,6
-50,-0.7,-0.22,05 Jul-17 Jul,18 Jul-30 Jul,12,12,-13.0,0.59,False,9
-51,-1.8,-0.39,17 Jul-10 Aug,13 Jul-30 Jul,24,17,7.5,0.76,False,6
-52,-1.9,-0.35,05 Jul-17 Jul,18 Jul-30 Jul,12,12,-13.0,-0.01,False,11
-53,-2.0,-0.24,05 Jul-17 Jul,18 Jul-30 Jul,12,12,-13.0,0.31,False,11
-54,-3.3,-0.43,23 Jun-05 Jul,03 Jun-28 Jun,12,25,13.5,0.71,True,11
-55,-1.3,-0.36,23 Jun-05 Jul,03 Jun-18 Jun,12,15,18.5,0.61,False,13
-56,-1.8,-0.2,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.84,False,11
-57,-3.1,-0.17,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.61,True,10
-58,-3.6,-0.2,17 Jul-10 Aug,28 Jul-02 Aug,24,5,-1.5,0.55,True,11
-59,-4.7,-0.19,17 Jul-10 Aug,28 Jul-30 Jul,24,2,0.0,0.86,True,11
-60,-3.8,-0.35,17 Jul-10 Aug,13 Jul-28 Jul,24,15,8.5,0.83,True,12
-61,-1.3,-0.22,23 Jun-05 Jul,18 Jul-30 Jul,12,12,-25.0,-0.12,False,9
-62,-1.7,-0.19,05 Jul-17 Jul,18 Jul-02 Aug,12,15,-14.5,-0.17,False,9
-63,-2.0,-0.12,05 Jul-17 Jul,18 Jul-02 Aug,12,15,-14.5,0.39,False,11
-64,-1.7,-0.2,05 Jul-17 Jul,18 Jul-30 Jul,12,12,-13.0,0.07,False,12
-65,-2.0,-0.14,15 Sep-27 Sep,19 Aug-18 Sep,12,30,18.0,0.61,False,9
-66,-1.9,-0.18,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.76,False,11
-67,-3.7,-0.34,17 Jul-10 Aug,18 Jul-02 Aug,24,15,3.5,0.98,True,9
-68,-5.6,-0.33,17 Jul-10 Aug,30 Jul-02 Aug,24,3,-2.5,0.83,True,15
-69,-2.4,-0.04,17 Jul-10 Aug,02 Aug-07 Aug,24,5,-6.5,-0.62,False,8
-70,-1.2,-0.18,23 Jun-05 Jul,18 Jul-30 Jul,12,12,-25.0,0.39,False,11
-71,-1.6,-0.21,23 Jun-05 Jul,13 Jul-30 Jul,12,17,-22.5,0.52,False,11
-72,-1.7,-0.13,23 Jun-05 Jul,18 Jul-30 Jul,12,12,-25.0,0.5,False,12
-73,-1.6,-0.07,05 Jul-17 Jul,06 Sep-08 Sep,12,2,-58.0,0.06,False,12
-74,-1.8,-0.34,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.86,False,12
-75,-2.0,-0.19,17 Jul-10 Aug,02 Aug-07 Aug,24,5,-6.5,0.66,False,11
-76,-2.9,-0.17,17 Jul-10 Aug,30 Jul-02 Aug,24,3,-2.5,0.89,False,9
-77,-1.2,-0.13,15 Sep-27 Sep,18 Jul-20 Jul,12,2,64.0,0.14,False,11
-78,-2.2,-0.03,09 Oct-21 Oct,27 Aug-29 Aug,12,2,48.0,-0.62,False,6
-79,-1.8,-0.3,05 Jul-17 Jul,29 Aug-06 Sep,12,8,-53.0,0.81,False,7
+field_id,hv_drop_db,ndvi_drop,hv_window,ndvi_window,hv_width_d,ndvi_width_d,gap_days,corr,real_drop,n_clear,status
+1,-1.4,-0.43,17 Jul-10 Aug,02 Aug-19 Aug,24,17,-12.5,0.57,False,5,No change
+2,-0.8,-0.17,23 Jun-05 Jul,03 Jun-02 Aug,12,60,-4.0,-0.06,False,7,No change
+3,-0.7,-0.24,05 Jul-17 Jul,02 Aug-07 Aug,12,5,-24.5,0.52,False,13,No change
+4,-0.6,-0.09,26 Nov-08 Dec,28 Jun-17 Aug,12,50,132.0,0.36,False,12,No change
+5,-3.1,-0.37,10 Aug-22 Aug,02 Aug-17 Aug,12,15,6.5,0.76,True,11,Changed sharply
+6,-1.4,-0.23,15 Sep-27 Sep,02 Aug-17 Aug,12,15,42.5,-0.09,False,10,No change
+7,-1.2,-0.33,23 Jun-05 Jul,18 Jun-02 Aug,12,45,-11.5,0.74,False,9,No change
+8,-2.1,-0.43,26 Nov-08 Dec,02 Aug-17 Aug,12,15,114.5,0.51,False,7,Changed
+9,-0.8,-0.03,05 Jul-17 Jul,06 Sep-08 Sep,12,2,-58.0,0.55,False,11,No change
+10,-1.2,-0.25,05 Jul-17 Jul,28 Jun-19 Aug,12,52,-13.0,0.38,False,8,No change
+11,-3.6,-0.37,10 Aug-22 Aug,28 Jun-17 Aug,12,50,24.0,0.41,True,12,Changed sharply
+12,-2.1,-0.17,09 Oct-21 Oct,28 Oct-31 Oct,12,3,-14.5,0.31,False,11,Changed
+13,-0.9,-0.17,15 Sep-27 Sep,03 Jun-28 Jun,12,25,97.5,0.87,False,11,No change
+14,-2.0,-0.36,14 Nov-26 Nov,02 Aug-17 Aug,12,15,102.5,0.41,False,10,Changed
+15,-1.0,-0.19,05 Jul-17 Jul,12 Aug-19 Aug,12,7,-35.5,0.62,False,14,No change
+16,-0.7,-0.03,26 Nov-08 Dec,08 Sep-16 Sep,12,8,81.0,0.84,False,10,No change
+17,-1.1,-0.24,23 Jun-05 Jul,18 Sep-06 Oct,12,18,-90.0,0.86,False,14,No change
+18,-1.1,-0.1,05 Jul-17 Jul,28 Jun-02 Aug,12,35,-4.5,0.32,False,11,No change
+19,-0.7,-0.29,23 Jun-05 Jul,06 Sep-18 Sep,12,12,-75.0,0.74,False,10,No change
+20,-1.1,-0.07,05 Jul-17 Jul,18 Jun-20 Jun,12,2,22.0,-0.84,False,14,No change
+21,-2.1,-0.27,14 Nov-26 Nov,19 Aug-01 Sep,12,13,86.5,0.52,False,14,Changed
+22,-1.0,-0.12,23 Jun-05 Jul,16 Oct-28 Oct,12,12,-115.0,0.53,False,15,No change
+23,-0.6,-0.19,23 Jun-05 Jul,16 Oct-28 Oct,12,12,-115.0,0.49,False,15,No change
+24,-0.7,-0.12,23 Jun-05 Jul,16 Sep-01 Oct,12,15,-86.5,0.08,False,15,No change
+25,-0.7,-0.17,23 Jun-05 Jul,12 Aug-19 Aug,12,7,-47.5,-0.37,False,15,No change
+26,-3.0,-0.14,22 Aug-03 Sep,19 Aug-06 Sep,12,18,0.0,0.86,False,13,Changed
+27,-1.8,-0.26,15 Sep-27 Sep,12 Aug-19 Aug,12,7,36.5,0.24,False,14,Changed
+28,-0.8,-0.03,23 Jun-05 Jul,28 Jun-13 Jul,12,15,-6.5,0.67,False,11,No change
+29,-0.6,-0.13,23 Jun-05 Jul,18 Sep-16 Oct,12,28,-95.0,-0.08,False,14,No change
+30,-1.7,-0.28,05 Jul-17 Jul,28 Jun-18 Jul,12,20,3.0,0.96,False,11,Changed
+31,-0.7,-0.04,26 Nov-08 Dec,28 Oct-30 Nov,12,33,18.5,0.63,False,9,No change
+32,-0.8,-0.12,05 Jul-17 Jul,28 Jun-17 Aug,12,50,-12.0,0.73,False,8,No change
+33,-1.4,-0.09,23 Jun-05 Jul,18 Sep-16 Oct,12,28,-95.0,0.73,False,7,No change
+34,-1.2,-0.04,26 Nov-08 Dec,06 Sep-08 Sep,12,2,86.0,0.17,False,15,No change
+35,-1.2,-0.16,17 Jul-10 Aug,13 Jul-20 Jul,24,7,12.5,0.75,False,12,No change
+36,-0.9,-0.06,05 Jul-17 Jul,08 Sep-16 Sep,12,8,-63.0,0.72,False,12,No change
+37,-1.6,-0.38,10 Aug-22 Aug,12 Aug-17 Aug,12,5,1.5,0.78,False,11,Changed
+38,-1.6,-0.37,10 Aug-22 Aug,12 Aug-17 Aug,12,5,1.5,0.73,False,11,Changed
+39,-1.1,-0.1,05 Jul-17 Jul,12 Aug-17 Aug,12,5,-34.5,0.83,False,10,No change
+40,-1.0,-0.18,17 Jul-10 Aug,28 Oct-10 Nov,24,13,-97.5,-0.1,False,12,No change
+41,-1.5,-0.3,22 Aug-03 Sep,17 Aug-06 Sep,12,20,1.0,0.93,False,9,Changed
+42,-1.7,-0.48,23 Jun-05 Jul,03 Jun-02 Aug,12,60,-4.0,0.68,False,6,Changed
+43,-1.0,-0.33,05 Jul-17 Jul,28 Jun-13 Jul,12,15,5.5,0.78,False,15,No change
+44,-1.1,-0.28,15 Sep-27 Sep,20 Jul-02 Aug,12,13,56.5,0.39,False,15,No change
+45,-0.5,-0.09,15 Sep-27 Sep,18 Jul-20 Jul,12,2,64.0,0.71,False,14,No change
+46,-2.5,-0.28,17 Jul-10 Aug,28 Jul-02 Aug,24,5,-1.5,0.76,False,15,Changed
+47,-1.1,-0.14,05 Jul-17 Jul,02 Aug-07 Aug,12,5,-24.5,0.68,False,13,No change
+48,-0.8,-0.12,10 Aug-22 Aug,12 Aug-17 Aug,12,5,1.5,0.81,False,12,No change
+49,-1.0,-0.13,05 Jul-17 Jul,18 Jul-17 Aug,12,30,-22.0,0.59,False,8,No change
+50,-0.9,-0.22,26 Nov-08 Dec,18 Jul-30 Jul,12,12,131.0,0.59,False,11,No change
+51,-1.8,-0.39,17 Jul-10 Aug,13 Jul-30 Jul,24,17,7.5,0.76,False,7,Changed
+52,-1.9,-0.35,05 Jul-17 Jul,18 Jul-30 Jul,12,12,-13.0,0.35,False,14,Changed
+53,-2.0,-0.24,05 Jul-17 Jul,18 Jul-30 Jul,12,12,-13.0,0.62,False,14,Changed
+54,-3.3,-0.43,23 Jun-05 Jul,03 Jun-28 Jun,12,25,13.5,0.87,True,14,Changed sharply
+55,-1.3,-0.36,23 Jun-05 Jul,03 Jun-18 Jun,12,15,18.5,0.81,False,15,No change
+56,-1.8,-0.2,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.88,False,15,Changed
+57,-3.1,-0.17,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.72,True,12,Changed sharply
+58,-3.6,-0.2,17 Jul-10 Aug,28 Jul-02 Aug,24,5,-1.5,0.37,True,13,Changed sharply
+59,-4.7,-0.19,17 Jul-10 Aug,28 Jul-30 Jul,24,2,0.0,0.62,True,12,Changed sharply
+60,-3.8,-0.35,17 Jul-10 Aug,13 Jul-28 Jul,24,15,8.5,0.52,True,14,Changed sharply
+61,-1.3,-0.22,23 Jun-05 Jul,18 Jul-30 Jul,12,12,-25.0,0.48,False,10,No change
+62,-1.7,-0.19,05 Jul-17 Jul,18 Jul-02 Aug,12,15,-14.5,0.45,False,10,Changed
+63,-2.0,-0.12,05 Jul-17 Jul,18 Jul-02 Aug,12,15,-14.5,0.63,False,12,Changed
+64,-1.7,-0.2,05 Jul-17 Jul,18 Jul-30 Jul,12,12,-13.0,0.53,False,15,Changed
+65,-2.0,-0.14,15 Sep-27 Sep,19 Aug-18 Sep,12,30,18.0,0.68,False,12,Changed
+66,-1.9,-0.18,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.75,False,15,Changed
+67,-3.7,-0.34,17 Jul-10 Aug,18 Jul-02 Aug,24,15,3.5,0.67,True,13,Changed sharply
+68,-5.6,-0.33,17 Jul-10 Aug,30 Jul-02 Aug,24,3,-2.5,0.67,True,17,Changed sharply
+69,-2.4,-0.04,17 Jul-10 Aug,02 Aug-07 Aug,24,5,-6.5,-0.27,False,10,Changed
+70,-1.2,-0.18,23 Jun-05 Jul,18 Jul-30 Jul,12,12,-25.0,0.69,False,13,No change
+71,-1.6,-0.21,23 Jun-05 Jul,13 Jul-30 Jul,12,17,-22.5,0.72,False,13,Changed
+72,-1.7,-0.13,23 Jun-05 Jul,18 Jul-30 Jul,12,12,-25.0,0.75,False,14,Changed
+73,-1.6,-0.22,05 Jul-17 Jul,30 Nov-05 Dec,12,5,-144.5,0.16,False,14,Changed
+74,-1.8,-0.34,15 Sep-27 Sep,18 Sep-28 Oct,12,40,-17.0,0.84,False,14,Changed
+75,-2.0,-0.44,17 Jul-10 Aug,30 Nov-05 Dec,24,5,-126.5,0.55,False,14,Changed
+76,-2.9,-0.17,17 Jul-10 Aug,30 Jul-02 Aug,24,3,-2.5,0.79,False,12,Changed
+77,-1.2,-0.13,15 Sep-27 Sep,18 Jul-20 Jul,12,2,64.0,0.65,False,13,No change
+78,-2.2,-0.17,09 Oct-21 Oct,20 Nov-05 Dec,12,15,-43.5,-0.4,False,8,Changed
+79,-1.8,-0.3,05 Jul-17 Jul,29 Aug-06 Sep,12,8,-53.0,0.29,False,9,Changed

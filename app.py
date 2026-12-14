@@ -193,6 +193,13 @@ gj, hv, nd, cmp_df = load_dashboard_data()
 all_field_ids = sorted(f["properties"]["block_id"] for f in gj["features"])
 dates = [pd.Timestamp(d) for d in sorted(hv["date"].unique())]
 
+# Which NASA release each radar date comes from (the pipeline records it per scene)
+if "release" in hv:
+    _rel = hv.groupby("release")["date"].agg(["min", "max"]).sort_values("min")
+    RELEASE_TEXT = ", ".join(f"{rel} ({fmt_short(a)}–{fmt_short(b)})" for rel, (a, b) in _rel.iterrows())
+else:
+    RELEASE_TEXT = "not recorded"
+
 VIEW_STATUS = "Field status (whole season)"
 VIEW_CHANGE = f"Radar change since {fmt_short(dates[0])}, on the chosen date"
 VIEW_SIGNAL = "Radar signal on the chosen date"
@@ -334,7 +341,7 @@ examples = [b for b in EXAMPLE_FIELDS if b in field_meta]
 for col, bid in zip(st.columns(len(examples)), examples):
     with col:
         if st.button(f"{field_meta[bid]['icon']} Field {bid}", key=f"jump_{bid}",
-                     help=example_detail(bid), use_container_width=True):
+                     help=example_detail(bid), width="stretch"):
             ss.selected_field = bid
             st.rerun()
 groups = {}
@@ -457,7 +464,7 @@ with col_map:
     map_output = st_folium(
         m,
         height=580,
-        use_container_width=True,
+        use_container_width=True,  # st_folium's own option, not the deprecated Streamlit one
         key="mahonda_estate_map",
         returned_objects=["last_active_drawing"],
     ) or {}
@@ -569,6 +576,7 @@ with col_info:
     with st.expander("🔍 Details for specialists (dB, raw indices, sensors)"):
         st.markdown(f"""
 - **Radar:** NISAR L-band GCOV, HV polarisation, 10 m, UTM 37S. Field median inside a 20 m inner buffer; ascending and descending passes averaged per date.
+- **NASA radar release:** {RELEASE_TEXT}.
 - **Optical:** Sentinel-2 Level-2A, SCL cloud mask, NDVI field median. Drops use photos that are at least 95% clear.
 - **Biggest radar drop between consecutive dates:** `{meta['drop_db']:.1f} dB` ({meta['window']}).
 - **Biggest NDVI drop between consecutive clear photos:** `{meta['ndvi_drop']:.2f}` ({meta['ndvi_window']}; {meta['n_clear']} clear photos).
@@ -595,7 +603,7 @@ with col_info:
             ]
         )
         scout_notes = st.text_input("Notes from the field", placeholder="e.g. Eastern section harvested; rest still standing")
-        submit_log = st.form_submit_button("Save Inspection Note", use_container_width=True)
+        submit_log = st.form_submit_button("Save Inspection Note", width="stretch")
 
         if submit_log:
             new_log = pd.DataFrame([{
@@ -615,7 +623,7 @@ with col_info:
         this_field_logs = logs_df[logs_df["field_id"] == active_field]
         if len(this_field_logs):
             st.caption(f"Saved notes for Field {active_field} ({len(this_field_logs)} recorded):")
-            st.dataframe(this_field_logs[["timestamp", "observation", "notes"]].tail(3), use_container_width=True)
+            st.dataframe(this_field_logs[["timestamp", "observation", "notes"]].tail(3), width="stretch")
             
             csv_data = logs_df.to_csv(index=False).encode('utf-8')
             st.download_button(
@@ -623,7 +631,7 @@ with col_info:
                 data=csv_data,
                 file_name="mahonda_field_inspection_report.csv",
                 mime="text/csv",
-                use_container_width=True
+                width="stretch"
             )
 
 # ---------------------------------------------------------------- Plain Dual Charts
@@ -721,7 +729,7 @@ fig.update_layout(
     margin=dict(l=10, r=10, t=60, b=10),
 )
 
-st.plotly_chart(fig, use_container_width=True)
+st.plotly_chart(fig, width="stretch")
 
 # ---------------------------------------------------------------- Plain Language Guide Drawer
 agree_text = (f"In all {sharp_count} of these fields" if sharp_agree == sharp_count
