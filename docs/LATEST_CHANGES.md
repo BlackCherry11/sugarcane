@@ -1,5 +1,20 @@
 # Lumora — Latest Changes & System Updates (Mahonda Pilot Redesign)
 
+> **Historical record (November 2026); parts of it are out of date.** The dashboard was corrected
+> on 14 December 2026. For the current state, see [the pilot summary](sugarcane_pilot_summary.md)
+> and [the pipeline notes](../scripts/sugarcane/README.md). The main corrections:
+>
+> - The 79 fields cover about 517 ha, not ~430 ha.
+> - The "under 1%" and "~7%" false-alarm rates quoted for the statuses are not supported. The
+>   spot test in `false_alarm_test.py` compares small spots with the rest of their own field; it
+>   does not measure whole-field status. That rate has not been measured yet.
+> - The statuses are not "verified", and a radar drop is not a percentage loss of plant cover or
+>   biomass. No field has been checked on the ground yet.
+> - "No change" means the biggest drop between consecutive radar dates was under 1.5 dB, not that
+>   the signal stayed within ±1.5 dB on every pass.
+> - Sentinel-2 is multispectral; the pilot uses no hyperspectral data.
+> - With data up to 8 December 2026 the split is 9 changed sharply, 30 changed, 40 no change.
+
 **Document:** Comprehensive Log of All Recent System Modifications, Architectural Refactoring, and UX Overhauls  
 **Project:** Lumora Hyperspectral & Radar Intelligence Platform  
 **Location:** `/Users/edwin/Documents/GitHub/Lumora/`  

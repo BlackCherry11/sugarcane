@@ -1,0 +1,63 @@
+# Mahonda sugarcane pilot: data pipeline
+
+The crop in this area is assumed to be sugarcane; that has not been confirmed on the ground.
+This work lives on the `feature/sugarcane-pilot` branch and is kept separate from the main
+Lumora project: do not merge it into `dev` or `main`.
+
+## Updating the dashboard data
+
+```bash
+conda activate hsi
+python scripts/sugarcane/update_data.py --dry   # what is new; fetches nothing
+python scripts/sugarcane/update_data.py         # fetch, check, rebuild
+```
+
+It needs the NASA Earthdata login saved in `~/.netrc` and Earth Engine access for
+`GEE_PROJECT_ID` in `config.py`. Four new radar dates take about two minutes. The run ends with
+the fields whose status changed.
+
+Then look at the dashboard locally (`streamlit run app.py`), commit the files it reads
+(`data/processed/dashboard/mahonda_*_fields.*` and `data/processed/fields_ndvi_hv_comparison.csv`)
+and push. Pushing `feature/sugarcane-pilot` updates the live Streamlit app.
+
+NISAR passes over the estate about every 12 days, once ascending and once descending on the
+same date. Sentinel-2 photos arrive every few days, but in the rainy season most are cloudy.
+
+## Steps
+
+| Script | What it does | Writes (under `data/processed/`) |
+|---|---|---|
+| `batch_read_nisar.py` | Finds NISAR GCOV scenes that cover the whole area and reads only the Mahonda window, three at a time. Never replaces a file on disk unless given `--upgrade`. | `nisar_mahonda/*.tif`, `nisar_mahonda/manifest.csv` |
+| `fields_nisar_series.py` | Median HV and HH per field (fields shrunk by 20 m) for every scene. | `fields_nisar_series.csv`, `nisar_mahonda_fields.tif` |
+| `s2_field_ndvi.py` | Per-field NDVI and clear share for new Sentinel-2 images; re-checks the last 10 days for late arrivals. | `s2_field_ndvi.csv` |
+| `check_release_jump.py` | Compares the radar step where NASA's release changes with the normal 12-day steps. `update_data.py` stops if it finds a jump. | (prints only) |
+| `compare_fields_ndvi_hv.py` | Biggest drops, timing, correlation and field status. | `fields_ndvi_hv_comparison.csv` |
+| `build_fields_for_pilot_page.py` | The three files `app.py` reads. | `dashboard/` |
+
+Shared paths and helpers are in `common.py`. The status rule is in `sugarcane_rules.py` at the
+repo root, used by both this pipeline and `app.py`. Each script can also be run on its own.
+
+Only the comparison table and the three dashboard files are in git. Everything else in
+`data/processed/` stays on this computer.
+
+## NASA radar releases
+
+June to October 2026 comes from NASA's provisional V1 release; November onwards from V1.
+`manifest.csv` records the release of every scene, and the dashboard's specialist details show it.
+[ASF's NISAR user guide](https://nisar-docs.asf.alaska.edu/availability-overview/) says data from
+before 21 October 2026 is due to be reprocessed in 2027. When that appears,
+`batch_read_nisar.py` lists the dates that have a newer release; re-read them with
+`python scripts/sugarcane/batch_read_nisar.py --run --upgrade`, then run `update_data.py`.
+
+On 14 December 2026 the check found no jump between the two releases. At places that barely
+change, the step from 21 October to 2 November was −0.15 dB on the ascending pass and +0.50 dB
+on the descending pass; normal 12-day steps reached ±0.6 dB.
+
+## Other scripts
+
+- `false_alarm_test.py` and `scan_field_spots.py`: the spot tests behind the 7.6% and about 0.5%
+  figures, run on the June to October data. They compare small spots with the rest of their own
+  field, so they say nothing about the whole-field status. They read every scene on disk, so
+  running them again now includes November and December.
+- `archive/`: the earlier block-based analysis and one-off checks, kept for the record. Their
+  paths are not maintained.
