@@ -1,7 +1,7 @@
 """
 Lumora — Mahonda Sugarcane Estate Monitor
-Plain-language satellite monitoring across 79 estate fields (~430 hectares)
-around the Mahonda Sugar Mill, Zanzibar.
+Plain-language satellite monitoring of the hand-drawn estate fields around the
+Mahonda Sugar Mill, Zanzibar. Field count and area are read from the data.
 """
 
 import json
@@ -21,6 +21,24 @@ from streamlit_folium import st_folium
 D = "data/processed/dashboard"
 COMPARISON_CSV = "data/processed/fields_ndvi_hv_comparison.csv"
 SCOUT_LOG_CSV = f"{D}/field_scout_logs.csv"
+
+# Status colours. Amber is #fbb315 (not a darker orange) so it stays distinct from
+# red for every reader; it needs dark text and always appears with its label.
+STATUS_COLOURS = {"Changed sharply": "#dc2626", "Changed": "#fbb315", "No change": "#16a34a"}
+# Continuous map views use their own scales so they can't be mistaken for status:
+# diverging red-grey-blue for change, one-hue blue for signal strength.
+CHANGE_COLOURS = ["#b3261e", "#f4a6a6", "#efefef", "#84b9f3", "#1757ac"]
+SIGNAL_COLOURS = ["#b6d5f8", "#338ced", "#0e3d7e"]
+
+# Status rule, applied to each field's biggest drop between two consecutive radar
+# dates (field median, both passes averaged; see compare_fields_ndvi_hv.py):
+#   Changed sharply: drop <= SHARP_DB, or a cross-sensor "real_drop"
+#                    (radar <= -3 dB together with NDVI <= NDVI_FELL)
+#   Changed:         drop <= CHANGED_DB
+#   No change:       anything smaller
+SHARP_DB, CHANGED_DB = -3.5, -1.5
+NDVI_FELL = -0.15   # NDVI drop that counts as "greenness fell" (same as real_drop)
+FEW_PHOTOS = 6      # fewer fully clear photos than this: greenness is less certain
 
 st.set_page_config(
     page_title="Mahonda Sugarcane Monitor",
@@ -65,8 +83,8 @@ st.markdown("""
         font-size: 0.95rem;
     }
     .badge-changed {
-        background-color: #d97706;
-        color: #ffffff !important;
+        background-color: #fbb315;
+        color: #0b0b0b !important;
         font-weight: 600;
         padding: 5px 12px;
         border-radius: 6px;
@@ -98,6 +116,9 @@ st.markdown("""
         display: inline-block;
         margin-right: 4px;
     }
+    .legend-badge.amber {
+        color: #0b0b0b !important;  /* Streamlit strips inline colour styles */
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -109,6 +130,25 @@ def fmt_date(d):
 
 def fmt_short(d):
     return pd.Timestamp(d).strftime("%d %b")
+
+
+def signal_left(db):
+    """Plain words for how much radar signal is left after a drop of `db` dB."""
+    r = 10 ** (db / 10)
+    for v, w in [(3 / 4, "three quarters"), (2 / 3, "two thirds"), (1 / 2, "half"),
+                 (1 / 3, "a third"), (1 / 4, "a quarter"), (1 / 5, "a fifth")]:
+        if abs(r - v) <= 0.04:
+            return f"about {w}"
+    return f"about {r:.0%}"
+
+
+def nice_window(w):
+    return str(w).replace("-", "–")
+
+
+def between(w):
+    """'17 Jul–10 Aug' -> 'between 17 Jul and 10 Aug'."""
+    return "between " + w.replace("–", " and ")
 
 
 @st.cache_data
@@ -157,58 +197,59 @@ gj, hv, nd, cmp_df = load_dashboard_data()
 all_field_ids = sorted(f["properties"]["block_id"] for f in gj["features"])
 dates = [pd.Timestamp(d) for d in sorted(hv["date"].unique())]
 
-# ---------------------------------------------------------------- Plain Three-State Status
-# States:
-# 1. "Changed sharply" (drop >= 3.5 dB or verified cross-sensor drop) -> Red
-# 2. "Changed" (drop 1.5 - 3.5 dB) -> Orange
-# 3. "No change" (stable canopy within ±1.5 dB) -> Green
+VIEW_STATUS = "Field status (whole season)"
+VIEW_CHANGE = f"Radar change since {fmt_short(dates[0])}, on the chosen date"
+VIEW_SIGNAL = "Radar signal on the chosen date"
+
+# ---------------------------------------------------------------- Field Status (rule at the top of the file)
+ICONS = {"Changed sharply": "🔴", "Changed": "🟠", "No change": "🟢"}
+BADGES = {"Changed sharply": "badge-sharp", "Changed": "badge-changed", "No change": "badge-steady"}
 
 field_meta = {}
 for f in gj["features"]:
     bid = f["properties"]["block_id"]
     ha = f["properties"]["area_ha"]
     row = cmp_df[cmp_df["field_id"] == bid] if cmp_df is not None else []
-    
-    if len(row):
+    has_data = len(row) > 0
+
+    if has_data:
         r = row.iloc[0]
-        real = bool(r["real_drop"])
-        drop_db = float(r["hv_drop_db"])
-        corr = float(r["corr"])
-        window = str(r["hv_window"])
-        ndvi_drop = float(r["ndvi_drop"])
+        real, drop_db, corr = bool(r["real_drop"]), float(r["hv_drop_db"]), float(r["corr"])
+        window, ndvi_window = nice_window(r["hv_window"]), nice_window(r["ndvi_window"])
+        ndvi_drop, n_clear = float(r["ndvi_drop"]), int(r["n_clear"])
     else:
-        real, drop_db, corr, window, ndvi_drop = False, 0.0, 0.0, "", 0.0
-    
-    pct_drop = round((1 - (10 ** (drop_db / 10))) * 100) if drop_db < 0 else 0
-    
-    if real or drop_db <= -3.5:
+        real, drop_db, corr, window, ndvi_window, ndvi_drop, n_clear = False, 0.0, 0.0, "", "", 0.0, 0
+
+    if real or drop_db <= SHARP_DB:
         category = "Changed sharply"
-        badge_class = "badge-sharp"
-        icon = "🔴"
-        label = f"🔴 Field {bid} ({ha:.1f} ha) — Changed sharply"
-    elif drop_db <= -1.5:
+    elif drop_db <= CHANGED_DB:
         category = "Changed"
-        badge_class = "badge-changed"
-        icon = "🟠"
-        label = f"🟠 Field {bid} ({ha:.1f} ha) — Changed"
     else:
         category = "No change"
-        badge_class = "badge-steady"
-        icon = "🟢"
-        label = f"🟢 Field {bid} ({ha:.1f} ha) — No change"
-        
+    greenness_fell = ndvi_drop <= NDVI_FELL
+    if not has_data:
+        note = " · not enough data"
+    elif category == "No change" and greenness_fell:
+        note = " · greenness fell"
+    else:
+        note = ""
+
     field_meta[bid] = {
-        "label": label,
+        "label": f"{ICONS[category]} Field {bid} ({ha:.1f} ha) — {category}{note}",
+        "status": f"{category}{note}",
         "category": category,
-        "badge_class": badge_class,
-        "icon": icon,
+        "badge_class": BADGES[category],
+        "icon": ICONS[category],
         "ha": ha,
-        "pct_drop": pct_drop,
+        "has_data": has_data,
         "real_drop": real,
         "drop_db": drop_db,
         "corr": corr,
         "window": window,
         "ndvi_drop": ndvi_drop,
+        "ndvi_window": ndvi_window,
+        "n_clear": n_clear,
+        "greenness_fell": greenness_fell,
     }
 
 # Inject display properties directly into GeoJSON for folium popup/tooltip
@@ -216,18 +257,23 @@ for f in gj["features"]:
     bid = f["properties"]["block_id"]
     f["properties"]["Field"] = f"Field {bid}"
     f["properties"]["Size"] = f"{f['properties']['area_ha']:.1f} ha"
-    f["properties"]["Status"] = field_meta[bid]["category"]
+    f["properties"]["Status"] = field_meta[bid]["status"]
 
 # ---------------------------------------------------------------- Session State
 ss = st.session_state
-ss.setdefault("selected_field", 59)  # Default to Field 59: textbook August harvest demo
+ss.setdefault("selected_field", 59)  # Field 59: a clear drop seen by both radar and photos
 ss.setdefault("last_click", None)
 
 # ---------------------------------------------------------------- Header
+total_ha = sum(f["properties"]["area_ha"] for f in gj["features"])
+last_radar = dates[-1]
+last_photo = pd.Timestamp(nd["date"].max())
+first_seen = min(dates[0], pd.Timestamp(nd["date"].min()))
+
 st.title("🌾 Mahonda Sugarcane Monitor")
 st.caption(
-    "Monitoring 79 hand-drawn estate fields (~430 hectares) around the Mahonda Sugar Mill. "
-    "Combines regular satellite photos (greenness) with cloud-penetrating radar (standing plant volume)."
+    f"Monitoring {len(all_field_ids)} hand-drawn estate fields ({total_ha:.0f} hectares) around the Mahonda Sugar Mill. "
+    "Combines regular satellite photos (greenness) with cloud-penetrating radar."
 )
 
 # Top KPI row (Three-state distribution)
@@ -235,84 +281,75 @@ c_kpi1, c_kpi2, c_kpi3, c_kpi4 = st.columns(4)
 sharp_count = sum(1 for v in field_meta.values() if v["category"] == "Changed sharply")
 changed_count = sum(1 for v in field_meta.values() if v["category"] == "Changed")
 steady_count = sum(1 for v in field_meta.values() if v["category"] == "No change")
-total_ha = sum(f["properties"]["area_ha"] for f in gj["features"])
+steady_fell = sum(1 for v in field_meta.values() if v["category"] == "No change" and v["greenness_fell"])
+sharp_agree = sum(1 for v in field_meta.values() if v["category"] == "Changed sharply" and v["real_drop"])
 
 with c_kpi1:
     st.markdown(f"""
     <div class="metric-card">
         <div class="title">Fields Monitored</div>
         <div class="value">{len(all_field_ids)} Fields</div>
-        <div class="sub">{total_ha:.1f} hectares total</div>
+        <div class="sub">{total_ha:.0f} hectares in total</div>
     </div>
     """, unsafe_allow_html=True)
 
 with c_kpi2:
     st.markdown(f"""
     <div class="metric-card">
-        <div class="title">Changed Sharply</div>
-        <div class="value" style="color: #ef4444;">{sharp_count} Fields</div>
-        <div class="sub">Harvest or heavy clearing</div>
+        <div class="title">🔴 Changed sharply</div>
+        <div class="value">{sharp_count} Fields</div>
+        <div class="sub">Big drop: likely harvest or clearing</div>
     </div>
     """, unsafe_allow_html=True)
 
 with c_kpi3:
     st.markdown(f"""
     <div class="metric-card">
-        <div class="title">Changed (Gradual)</div>
-        <div class="value" style="color: #f59e0b;">{changed_count} Fields</div>
-        <div class="sub">Moderate thinning or variation</div>
+        <div class="title">🟠 Changed</div>
+        <div class="value">{changed_count} Fields</div>
+        <div class="sub">Moderate drop: worth a check</div>
     </div>
     """, unsafe_allow_html=True)
 
 with c_kpi4:
     st.markdown(f"""
     <div class="metric-card">
-        <div class="title">No Change</div>
-        <div class="value" style="color: #22c55e;">{steady_count} Fields</div>
-        <div class="sub">Stable standing canopy</div>
+        <div class="title">🟢 No change</div>
+        <div class="value">{steady_count} Fields</div>
+        <div class="sub">No big radar drop · {steady_fell} lost greenness</div>
     </div>
     """, unsafe_allow_html=True)
 
 st.write("")
 
 # ---------------------------------------------------------------- Quick Jump Bar
+# Four clear drops seen by both satellites, one moderate drop, and two large
+# fields with no big drop in radar or photos (and 10+ clear photos each).
+# Labels come from the data, so they can't drift from what the field shows.
+EXAMPLE_FIELDS = [59, 68, 60, 67, 12, 34, 45]
+
+
+def example_detail(bid):
+    m = field_meta[bid]
+    if m["category"] != "No change":
+        return f"drop {m['window']}"
+    return "greenness fell" if m["greenness_fell"] else "steady"
+
+
 st.markdown("##### ⚡ Quick Jump: Example Fields to Review")
-q1, q2, q3, q4, q5, q6, q7 = st.columns(7)
-
-with q1:
-    if st.button("🔴 Field 59\n(Aug cut)", use_container_width=True):
-        ss.selected_field = 59
-        st.rerun()
-
-with q2:
-    if st.button("🔴 Field 68\n(Jul cut)", use_container_width=True):
-        ss.selected_field = 68
-        st.rerun()
-
-with q3:
-    if st.button("🔴 Field 60\n(Aug cut)", use_container_width=True):
-        ss.selected_field = 60
-        st.rerun()
-
-with q4:
-    if st.button("🔴 Field 67\n(Late Aug cut)", use_container_width=True):
-        ss.selected_field = 67
-        st.rerun()
-
-with q5:
-    if st.button("🟠 Field 12\n(Gradual change)", use_container_width=True):
-        ss.selected_field = 12
-        st.rerun()
-
-with q6:
-    if st.button("🟢 Field 1\n(18 ha steady)", use_container_width=True):
-        ss.selected_field = 1
-        st.rerun()
-
-with q7:
-    if st.button("🟢 Field 13\n(Steady crop)", use_container_width=True):
-        ss.selected_field = 13
-        st.rerun()
+examples = [b for b in EXAMPLE_FIELDS if b in field_meta]
+# Buttons hold only the field number (longer labels get cut off); the details
+# go in one line underneath, grouped so repeated drop dates are shown once.
+for col, bid in zip(st.columns(len(examples)), examples):
+    with col:
+        if st.button(f"{field_meta[bid]['icon']} Field {bid}", key=f"jump_{bid}",
+                     help=example_detail(bid), use_container_width=True):
+            ss.selected_field = bid
+            st.rerun()
+groups = {}
+for bid in examples:
+    groups.setdefault((field_meta[bid]["icon"], example_detail(bid)), []).append(str(bid))
+st.caption(" · ".join(f"{icon} {', '.join(ids)}: {detail}" for (icon, detail), ids in groups.items()))
 
 # ---------------------------------------------------------------- Plain Language Settings
 with st.expander("⚙️ Observation Date & Map View", expanded=False):
@@ -323,43 +360,44 @@ with st.expander("⚙️ Observation Date & Map View", expanded=False):
             "📅 Satellite Observation Date",
             options=dates,
             value=dates[-1],
-            format_func=lambda d: f"{d:%d %b %Y}" + (" (Latest picture)" if d == dates[-1] else ""),
+            format_func=lambda d: f"{d:%d %b %Y}" + (" (latest radar pass)" if d == dates[-1] else ""),
             help="Satellites pass over Mahonda about every 12 days."
         )
     
     with s_col2:
         view_metric = st.radio(
             "What should the map colours show?",
-            ["How much ground cover changed since June", "Current plant thickness on the chosen date"],
+            [VIEW_STATUS, VIEW_CHANGE, VIEW_SIGNAL],
             index=0,
-            help="'Changed since June' highlights fields that were cut or harvested. 'Current plant thickness' shows standing green volume."
+            help="Field status uses the whole season. The two radar views use the date chosen on the left.",
         )
 
-# Combined pass is the safest default
+# Both radar passes averaged per date
 h_data = hv.groupby(["block_id", "date"], as_index=False)["hv_db"].mean()
 piv_hv = h_data.pivot(index="block_id", columns="date", values="hv_db")
 
-# ---------------------------------------------------------------- Colormap: GREEN TO RED SPECTRUM
-# Green = Steady/High biomass, Orange/Amber = Moderate change, Red = Sharp loss/Bare ground
-if "changed since June" in view_metric:
-    first_date = piv_hv.columns[0]
-    map_vals = (piv_hv[selected_date] - piv_hv[first_date]).to_dict()
-    # Spectrum: Red (#dc2626) for cut/loss (-8 dB) -> Orange/Amber (#f59e0b) -> Green (#16a34a) for steady/thicker (0 to +4 dB)
-    cmap = LinearColormap(["#dc2626", "#f59e0b", "#16a34a"], index=[-6, -2, 1], vmin=-8, vmax=3)
-else:
+# ---------------------------------------------------------------- Map colours
+map_vals, cmap = {}, None
+if view_metric == VIEW_CHANGE:
+    map_vals = (piv_hv[selected_date] - piv_hv[dates[0]]).to_dict()
+    cmap = LinearColormap(CHANGE_COLOURS, index=[-6, -3, 0, 3, 6], vmin=-6, vmax=6)
+elif view_metric == VIEW_SIGNAL:
     map_vals = piv_hv[selected_date].to_dict()
-    # Spectrum: Red (#dc2626) for bare ground (-20 dB) -> Amber (#f59e0b) for medium (-16 dB) -> Green (#16a34a) for dense canopy (-12 dB)
-    cmap = LinearColormap(["#dc2626", "#f59e0b", "#16a34a"], vmin=-20, vmax=-12)
+    cmap = LinearColormap(SIGNAL_COLOURS, vmin=-20, vmax=-12)
 
 
 def style_feature(feat):
     bid = feat["properties"]["block_id"]
-    val = map_vals.get(bid)
     is_selected = (bid == ss.selected_field)
-    
+    if cmap is None:
+        fill = STATUS_COLOURS[field_meta[bid]["category"]]
+    else:
+        val = map_vals.get(bid)
+        fill = cmap(val) if pd.notna(val) else "#9ca3af"
+
     return {
-        "fillColor": cmap(val) if pd.notna(val) else "#9ca3af",
-        "color": "#facc15" if is_selected else "#1f2937",
+        "fillColor": fill,
+        "color": "#ffffff" if is_selected else "#1f2937",  # white: yellow would read as amber
         "weight": 4 if is_selected else 1.0,
         "fillOpacity": 0.85 if is_selected else 0.65,
     }
@@ -412,7 +450,7 @@ with col_map:
         ),
         popup=folium.GeoJsonPopup(
             fields=["Field", "Size", "Status"],
-            aliases=["Selected:", "Area:", "Crop Cover:"],
+            aliases=["Selected:", "Area:", "Status:"],
             style="font-family: sans-serif; font-size: 14px; min-width: 140px;",
         ),
     )
@@ -433,23 +471,36 @@ with col_map:
         returned_objects=["last_active_drawing"],
     ) or {}
 
-    # Map Legend (Green-to-Red, Theme-Adaptive & High Contrast)
-    if "changed since June" in view_metric:
-        st.markdown("""
+    # Map legend: one per view, so a colour never means two things
+    if view_metric == VIEW_STATUS:
+        st.markdown(f"""
         <div class="legend-box">
-            <strong>Map Colours (Green to Red):</strong> &nbsp;
-            <span class="legend-badge" style="background:#16a34a;">🟢 Green</span> <strong>No change</strong> (steady crop) &nbsp; | &nbsp;
-            <span class="legend-badge" style="background:#d97706;">🟠 Amber</span> <strong>Changed</strong> (moderate thinning) &nbsp; | &nbsp;
-            <span class="legend-badge" style="background:#dc2626;">🔴 Red</span> <strong>Changed sharply</strong> (cut / harvested)
+            <strong>Field status (whole season):</strong> &nbsp;
+            <span class="legend-badge" style="background:{STATUS_COLOURS['Changed sharply']};">🔴 Changed sharply</span> big drop &nbsp; | &nbsp;
+            <span class="legend-badge amber" style="background:{STATUS_COLOURS['Changed']};">🟠 Changed</span> moderate drop &nbsp; | &nbsp;
+            <span class="legend-badge" style="background:{STATUS_COLOURS['No change']};">🟢 No change</span> no big drop
         </div>
         """, unsafe_allow_html=True)
     else:
-        st.markdown("""
+        if view_metric == VIEW_CHANGE:
+            title = f"Radar signal on {fmt_date(selected_date)} compared with {fmt_short(dates[0])}"
+            ends = ["Much weaker", "About the same", "Stronger"]
+            colours = CHANGE_COLOURS
+        else:
+            title = f"Radar signal on {fmt_date(selected_date)}"
+            ends = ["Weaker (usually bare or cut ground)", "", "Stronger (usually more standing plants)"]
+            colours = SIGNAL_COLOURS
+        st.markdown(f"""
         <div class="legend-box">
-            <strong>Map Colours (Green to Red):</strong> &nbsp;
-            <span class="legend-badge" style="background:#16a34a;">🟢 Green</span> <strong>Dense standing crop</strong> &nbsp; | &nbsp;
-            <span class="legend-badge" style="background:#d97706;">🟠 Amber</span> <strong>Moderate cover</strong> &nbsp; | &nbsp;
-            <span class="legend-badge" style="background:#dc2626;">🔴 Red</span> <strong>Bare ground / cut stubble</strong>
+            <strong>{title}</strong>
+            <div style="height:12px; border-radius:4px; margin:6px 0 2px;
+                        background:linear-gradient(to right, {', '.join(colours)});"></div>
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                <span>{ends[0]}</span><span>{ends[1]}</span><span>{ends[2]}</span>
+            </div>
+            <div style="font-size:0.8rem; opacity:0.75; margin-top:4px;">
+                These colours compare radar readings only. They are not the field status.
+            </div>
         </div>
         """, unsafe_allow_html=True)
 
@@ -481,42 +532,59 @@ with col_info:
     # Plain English Narrative Callout
     st.markdown("#### 📋 Field Summary")
     
-    if meta["category"] == "Changed sharply":
+    radar_line = (f"- **Radar:** the signal fell to {signal_left(meta['drop_db'])} of its earlier "
+                  f"strength {between(meta['window'])}.\n")
+    photo_fell = (f"- **Satellite photos:** greenness fell by {-meta['ndvi_drop']:.2f} (on a 0–1 scale) "
+                  f"{between(meta['ndvi_window'])}.\n")
+    unconfirmed = "- **Not yet confirmed by the estate.** A note from the field below helps confirm it."
+
+    if not meta["has_data"]:
+        st.info("**Not enough data**\n\nThere are too few readings for this field to judge any change.")
+    elif meta["category"] == "Changed sharply":
         st.error(
-            f"**Major Crop Loss or Harvest Detected**\n\n"
-            f"- **What happened:** Standing plant cover dropped sharply by **about {meta['pct_drop']}%** "
-            f"during the window `{meta['window']}`.\n"
-            f"- **Satellite check:** Both the radar satellite and regular optical satellite photos agreed on this drop. "
-            f"This matches a full cane harvest, land clearing, or major cutting.\n"
-            f"- **Reliability:** Sharp drops in this range have a **false-alarm rate of under 1%** on healthy crops."
+            "**Big drop: likely harvest or clearing**\n\n"
+            + radar_line
+            + (photo_fell + "- Two separate satellites agree, so a real change on the ground is likely.\n"
+               if meta["real_drop"] else
+               "- **Satellite photos:** no matching drop in greenness, so only the radar saw this.\n")
+            + unconfirmed
         )
     elif meta["category"] == "Changed":
         st.warning(
-            f"**Moderate Change in Ground Cover**\n\n"
-            f"- Ground cover fell moderately over the season (about **{meta['pct_drop']}% drop**).\n"
-            f"- **Reliability note:** Our spot tests show moderate changes in this range can have a **~7% false-alarm rate** "
-            f"from natural soil moisture changes, cloud shadows, or minor weed thinning. Recommended for routine field scout checking rather than assuming cutting."
+            "**Moderate drop: worth a check**\n\n"
+            + radar_line
+            + (photo_fell if meta["greenness_fell"] else "- **Satellite photos:** no clear drop in greenness.\n")
+            + "- **What it could be:** partial cutting, thinning, or normal changes such as wetter or "
+              "drier soil. Check on the ground before drawing conclusions."
+        )
+    elif meta["greenness_fell"]:
+        st.info(
+            "**No big radar drop, but greenness fell**\n\n"
+            "- **Radar:** the signal never fell by much between two passes.\n"
+            + photo_fell
+            + "- The two satellites disagree here, so this field is worth a look on the ground."
         )
     else:
         st.success(
-            f"**Steady Standing Crop**\n\n"
-            f"- Plant cover stayed steady throughout the entire season, with no sudden drops.\n"
-            f"- Greenness from satellite photos remained high and stable."
+            "**No big drop**\n\n"
+            "- **Radar:** the signal never fell by much between two passes.\n"
+            "- **Satellite photos:** no big drop in greenness either."
         )
+    if meta["has_data"] and meta["n_clear"] < FEW_PHOTOS:
+        st.caption(f"⚠️ Only {meta['n_clear']} fully clear satellite photos of this field (clouds), "
+                   "so the greenness reading is less certain.")
 
     # Collapsed box for technical specialists
     with st.expander("🔍 Details for specialists (dB, raw indices, sensors)"):
         st.markdown(f"""
-        - **Radar sensor:** NISAR L-band GCOV (HV polarization, 10 m posting, UTM 37S).
-        - **Radar drop:** `{meta['drop_db']:.2f} dB` (pre-to-post consecutive change).
-        - **Optical sensor:** Sentinel-2 Level-2A (10 m resolution, SCL cloud-masked).
-        - **Greenness drop (NDVI):** `{meta['ndvi_drop']:.2f}`.
-        - **Cross-sensor correlation (r):** `{meta['corr']:.2f}` (1.0 = perfect agreement).
-        - **Window detected:** `{meta['window']}`.
-        - **Spot-level False Alarm Benchmark:**
-          - At 3 dB threshold: **7.6%** false alarms on 30 m spots.
-          - At 4 dB threshold (both passes agreeing): **0.5%** false alarms on 50 m spots.
-        """)
+- **Radar:** NISAR L-band GCOV, HV polarisation, 10 m, UTM 37S. Field median inside a 20 m inner buffer; ascending and descending passes averaged per date.
+- **Optical:** Sentinel-2 Level-2A, SCL cloud mask, NDVI field median. Drops use photos that are at least 95% clear.
+- **Biggest radar drop between consecutive dates:** `{meta['drop_db']:.1f} dB` ({meta['window']}).
+- **Biggest NDVI drop between consecutive clear photos:** `{meta['ndvi_drop']:.2f}` ({meta['ndvi_window']}; {meta['n_clear']} clear photos).
+- **Radar–NDVI correlation over the season (r):** `{meta['corr']:.2f}`.
+- **Status rule:** red if the radar drop is ≤ {SHARP_DB} dB, or ≤ −3 dB together with an NDVI drop of at least {-NDVI_FELL:.2f}; amber if ≤ {CHANGED_DB} dB; green otherwise.
+- **False-alarm rate for these statuses:** not measured yet; that needs ground records from the estate. The spot test in `false_alarm_test.py` (3 dB: 7.6% of 30 m spots flagged; 4 dB on both passes: about 0.5% of 50 m spots) compares small spots with the rest of their field and does not apply to whole-field status.
+""")
 
     st.markdown("---")
     
@@ -569,17 +637,18 @@ with col_info:
 
 # ---------------------------------------------------------------- Plain Dual Charts
 st.markdown("---")
-st.subheader(f"📊 Field {active_field}: Greenness and Plant Cover Over Time (June – October 2026)")
+st.subheader(f"📊 Field {active_field}: Greenness and Radar Signal Over Time "
+             f"({first_seen:%B} – {max(last_radar, last_photo):%B %Y})")
 st.caption(
     "How the field changed across the season. "
-    "When both lines drop sharply together, the plants have been cut or harvested."
+    "When both lines drop together, the field was most likely cut or cleared."
 )
 
 fig = make_subplots(
     rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.14,
     subplot_titles=(
         "🌿 How green the field is (from satellite photos)",
-        "📡 Plant cover from radar (sees through clouds and rain)"
+        "📡 Radar signal (stronger usually means more standing plants; sees through clouds)"
     )
 )
 
@@ -608,28 +677,28 @@ fig.add_hrect(
     row=1, col=1
 )
 
-# Plot 2: Plant cover from radar (mapped with plain English labels)
+# Plot 2: Radar signal (both passes averaged)
 fig.add_trace(
     go.Scatter(
         x=s_hv.index,
         y=s_hv.values,
         mode="lines+markers",
-        name="Plant Cover",
+        name="Radar signal",
         line=dict(color="#2563eb", width=3.5),
         marker=dict(size=8, color="#1d4ed8"),
-        hovertemplate="Date: %{x|%d %b %Y}<br>Plant cover signal: %{y:.1f} dB<extra></extra>",
+        hovertemplate="Date: %{x|%d %b %Y}<br>Radar signal: %{y:.1f} dB<extra></extra>",
     ),
     row=2, col=1
 )
 
 fig.add_hrect(
     y0=-14.0, y1=-10.0, fillcolor="#2563eb", opacity=0.08, line_width=0,
-    annotation_text="Dense mature standing crop", annotation_position="top left",
+    annotation_text="Strong signal: usually standing cane", annotation_position="top left",
     row=2, col=1
 )
 fig.add_hrect(
     y0=-22.0, y1=-18.0, fillcolor="#6b7280", opacity=0.08, line_width=0,
-    annotation_text="Cut stubble / bare ground", annotation_position="bottom left",
+    annotation_text="Weak signal: usually bare or cut ground", annotation_position="bottom left",
     row=2, col=1
 )
 
@@ -648,29 +717,36 @@ for r in (1, 2):
 fig.update_yaxes(range=[0, 1.0], title_text="Greenness (0 to 1)", row=1, col=1)
 fig.update_yaxes(
     range=[-22, -10],
-    title_text="Plant Cover",
-    tickvals=[-20, -17, -14, -11],
-    ticktext=["Bare", "Low", "Medium", "Dense"],
+    title_text="Radar signal",
+    tickvals=[-21, -11],
+    ticktext=["Weaker", "Stronger"],
     row=2, col=1
 )
 fig.update_xaxes(tickformat="%d %b", showticklabels=True)
 fig.update_layout(
     height=600,
     hovermode="x unified",
-    legend=dict(orientation="h", y=1.08, x=0),
+    showlegend=False,  # one line per panel; the panel titles name them
     margin=dict(l=10, r=10, t=60, b=10),
 )
 
 st.plotly_chart(fig, use_container_width=True)
 
 # ---------------------------------------------------------------- Plain Language Guide Drawer
+agree_text = (f"In all {sharp_count} of these fields" if sharp_agree == sharp_count
+              else f"In {sharp_agree} of these {sharp_count} fields")
+gaps = pd.Series(dates).diff().dt.days
+long_gap = (f", except one {int(gaps.max())}-day gap from {fmt_short(dates[int(gaps.idxmax()) - 1])} "
+            f"to {fmt_short(dates[int(gaps.idxmax())])}") if gaps.max() > 12 else ""
+
 with st.expander("📖 What do these words mean? (Plain language guide)"):
-    st.markdown("""
-- **Field:** one of the 79 hand-traced fields outlined over satellite photos covering the Mahonda Sugar Factory estate.
+    st.markdown(f"""
+- **Field:** one of the {len(all_field_ids)} fields traced by hand over satellite photos of the Mahonda estate. They cover part of the estate, not all of it.
 - **Hectare:** a unit of land area (10,000 m²), equal to roughly 1.4 football pitches.
-- **How green the field is:** worked out from regular satellite photos. Numbers near 0.6 or higher mean thick, green, healthy cane leaves. Near 0.2 means bare ground or dry soil. Clouds block these photos, so cloudy weeks have no points.
-- **Plant cover from radar:** a second satellite sends radar pulses down and measures what bounces back from cane stalks and leaves. Because radar sees straight through clouds and rain, it provides continuous measurements every 12 days.
-- **Changed sharply (🔴):** the standing plant signal fell by 50% to 70% in a short window. This almost always indicates harvesting or field clearing. The false-alarm rate is under 1%.
-- **Changed (🟠):** a moderate decrease in cover (around 20% to 40%). In our tests, about 7% of healthy spots can show this kind of change due to normal soil moisture or small weed shifts, so it is best treated as a reminder for field checking rather than proof of harvest.
-- **No change (🟢):** the crop remained standing and healthy with no sudden drop across the season.
+- **How green the field is:** worked out from satellite photos (Sentinel-2) on a scale from 0 to 1. Around 0.6 or higher usually means thick green leaves; around 0.2 or lower usually means bare ground or dry soil. Clouds block these photos, so some weeks have no points.
+- **Radar signal:** a radar satellite (NISAR) sends pulses down and measures how much bounces back. More standing stalks and leaves usually give a stronger signal, but wet soil and rain can change it too. Radar sees through clouds, so there is a reading on every pass: about every 12 days{long_gap}.
+- **🔴 Changed sharply:** between two passes, the radar signal fell to about half or less of its earlier strength. {agree_text} the satellite photos also lost greenness. This usually means harvest or clearing.
+- **🟠 Changed:** a smaller radar drop (the signal fell to between about 45% and 70% of its earlier strength). It could be partial cutting, thinning, or normal changes such as soil moisture, so check on the ground before drawing conclusions.
+- **🟢 No change:** no big radar drop between any two passes. Fields marked "greenness fell" lost greenness in the photos anyway and are worth a look.
+- **How reliable are these colours?** They have not yet been checked against records from the estate, so no error rate can be given yet. Notes saved in the Field Inspection Log help with that.
 """)
