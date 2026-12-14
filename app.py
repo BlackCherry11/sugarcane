@@ -29,13 +29,10 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# ---------------------------------------------------------------- Styling
 # ---------------------------------------------------------------- Styling (Dark & Light Mode Adaptive)
 st.markdown("""
 <style>
     .metric-card {
-        background-color: #f8f9fa;
-        border: 1px solid #e9ecef;
         background-color: rgba(128, 128, 128, 0.08);
         border: 1px solid rgba(128, 128, 128, 0.2);
         border-radius: 8px;
@@ -44,27 +41,21 @@ st.markdown("""
     }
     .metric-card .title {
         font-size: 0.85rem;
-        color: #6c757d;
         opacity: 0.8;
         text-transform: uppercase;
         font-weight: 600;
         margin-bottom: 4px;
     }
     .metric-card .value {
-        font-size: 1.4rem;
         font-size: 1.45rem;
         font-weight: 700;
-        color: #1a1a1a;
     }
     .metric-card .sub {
         font-size: 0.75rem;
-        color: #888;
         opacity: 0.7;
         margin-top: 2px;
     }
     .badge-sharp {
-        background-color: #fee2e2;
-        color: #991b1b;
         background-color: #dc2626;
         color: #ffffff !important;
         font-weight: 600;
@@ -74,8 +65,6 @@ st.markdown("""
         font-size: 0.95rem;
     }
     .badge-changed {
-        background-color: #ffedd5;
-        color: #9a3412;
         background-color: #d97706;
         color: #ffffff !important;
         font-weight: 600;
@@ -85,8 +74,6 @@ st.markdown("""
         font-size: 0.95rem;
     }
     .badge-steady {
-        background-color: #dcfce7;
-        color: #166534;
         background-color: #16a34a;
         color: #ffffff !important;
         font-weight: 600;
@@ -172,9 +159,6 @@ dates = [pd.Timestamp(d) for d in sorted(hv["date"].unique())]
 
 # ---------------------------------------------------------------- Plain Three-State Status
 # States:
-# 1. "Changed sharply" (drop >= 3.5 dB or verified cross-sensor drop)
-# 2. "Changed" (drop 1.5 - 3.5 dB)
-# 3. "No change" (stable canopy within ±1.5 dB)
 # 1. "Changed sharply" (drop >= 3.5 dB or verified cross-sensor drop) -> Red
 # 2. "Changed" (drop 1.5 - 3.5 dB) -> Orange
 # 3. "No change" (stable canopy within ±1.5 dB) -> Green
@@ -257,7 +241,6 @@ with c_kpi1:
     st.markdown(f"""
     <div class="metric-card">
         <div class="title">Fields Monitored</div>
-        <div class="value">79 Fields</div>
         <div class="value">{len(all_field_ids)} Fields</div>
         <div class="sub">{total_ha:.1f} hectares total</div>
     </div>
@@ -267,7 +250,6 @@ with c_kpi2:
     st.markdown(f"""
     <div class="metric-card">
         <div class="title">Changed Sharply</div>
-        <div class="value" style="color: #b91c1c;">{sharp_count} Fields</div>
         <div class="value" style="color: #ef4444;">{sharp_count} Fields</div>
         <div class="sub">Harvest or heavy clearing</div>
     </div>
@@ -277,7 +259,6 @@ with c_kpi3:
     st.markdown(f"""
     <div class="metric-card">
         <div class="title">Changed (Gradual)</div>
-        <div class="value" style="color: #c2410c;">{changed_count} Fields</div>
         <div class="value" style="color: #f59e0b;">{changed_count} Fields</div>
         <div class="sub">Moderate thinning or variation</div>
     </div>
@@ -287,7 +268,6 @@ with c_kpi4:
     st.markdown(f"""
     <div class="metric-card">
         <div class="title">No Change</div>
-        <div class="value" style="color: #15803d;">{steady_count} Fields</div>
         <div class="value" style="color: #22c55e;">{steady_count} Fields</div>
         <div class="sub">Stable standing canopy</div>
     </div>
@@ -359,20 +339,15 @@ with st.expander("⚙️ Observation Date & Map View", expanded=False):
 h_data = hv.groupby(["block_id", "date"], as_index=False)["hv_db"].mean()
 piv_hv = h_data.pivot(index="block_id", columns="date", values="hv_db")
 
-# Compute map values and color ramps
 # ---------------------------------------------------------------- Colormap: GREEN TO RED SPECTRUM
 # Green = Steady/High biomass, Orange/Amber = Moderate change, Red = Sharp loss/Bare ground
 if "changed since June" in view_metric:
     first_date = piv_hv.columns[0]
     map_vals = (piv_hv[selected_date] - piv_hv[first_date]).to_dict()
-    # Red for sharp loss (-8 dB), Neutral pale (0 dB), Blue for thicker growth (+4 dB)
-    cmap = LinearColormap(["#b91c1c", "#f3f4f6", "#1d4ed8"], index=[-8, 0, 4], vmin=-8, vmax=4)
     # Spectrum: Red (#dc2626) for cut/loss (-8 dB) -> Orange/Amber (#f59e0b) -> Green (#16a34a) for steady/thicker (0 to +4 dB)
     cmap = LinearColormap(["#dc2626", "#f59e0b", "#16a34a"], index=[-6, -2, 1], vmin=-8, vmax=3)
 else:
     map_vals = piv_hv[selected_date].to_dict()
-    # Dark for bare ground (-20 dB), Yellow for thick mature canopy (-12 dB)
-    cmap = LinearColormap(["#3b0764", "#0e7490", "#facc15"], vmin=-20, vmax=-12)
     # Spectrum: Red (#dc2626) for bare ground (-20 dB) -> Amber (#f59e0b) for medium (-16 dB) -> Green (#16a34a) for dense canopy (-12 dB)
     cmap = LinearColormap(["#dc2626", "#f59e0b", "#16a34a"], vmin=-20, vmax=-12)
 
@@ -385,7 +360,6 @@ def style_feature(feat):
     return {
         "fillColor": cmap(val) if pd.notna(val) else "#9ca3af",
         "color": "#facc15" if is_selected else "#1f2937",
-        "weight": 4 if is_selected else 0.8,
         "weight": 4 if is_selected else 1.0,
         "fillOpacity": 0.85 if is_selected else 0.65,
     }
@@ -426,16 +400,12 @@ with col_map:
     ).add_to(m)
     folium.TileLayer("CartoDB positron", name="Street Map", show=False).add_to(m)
 
-    # Hand-drawn Fields Layer
     # Hand-drawn Fields Layer with Popup Dialog & Tooltip
     geo_layer = folium.GeoJson(
         gj,
         style_function=style_feature,
         name="Fields",
         tooltip=folium.GeoJsonTooltip(
-            fields=["block_id", "area_ha"],
-            aliases=["Field:", "Size (ha):"],
-            style="background-color: white; color: #333; font-family: sans-serif; font-size: 13px; padding: 6px;",
             fields=["Field", "Size", "Status"],
             aliases=["", "", "State:"],
             style="background-color: #1f2937; color: #ffffff; font-family: sans-serif; font-size: 13px; padding: 6px; border-radius: 4px;",
@@ -463,15 +433,9 @@ with col_map:
         returned_objects=["last_active_drawing"],
     ) or {}
 
-    # Map Legend (Plain Language)
     # Map Legend (Green-to-Red, Theme-Adaptive & High Contrast)
     if "changed since June" in view_metric:
         st.markdown("""
-        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 12px; margin-top: 6px; font-size: 0.85rem;">
-            <strong>Map Colours:</strong> &nbsp;
-            <span style="color:#b91c1c;">■</span> <strong>Changed sharply</strong> (plants cut or cleared) &nbsp; | &nbsp;
-            <span style="color:#9ca3af;">■</span> <strong>No change</strong> (steady crop) &nbsp; | &nbsp;
-            <span style="color:#1d4ed8;">■</span> <strong>Grew thicker</strong> (plants increased)
         <div class="legend-box">
             <strong>Map Colours (Green to Red):</strong> &nbsp;
             <span class="legend-badge" style="background:#16a34a;">🟢 Green</span> <strong>No change</strong> (steady crop) &nbsp; | &nbsp;
@@ -481,11 +445,6 @@ with col_map:
         """, unsafe_allow_html=True)
     else:
         st.markdown("""
-        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 12px; margin-top: 6px; font-size: 0.85rem;">
-            <strong>Map Colours:</strong> &nbsp;
-            <span style="color:#facc15;">■</span> <strong>Thick mature standing crop</strong> &nbsp; | &nbsp;
-            <span style="color:#0e7490;">■</span> <strong>Moderate cover</strong> &nbsp; | &nbsp;
-            <span style="color:#3b0764;">■</span> <strong>Bare ground or cut stubble</strong>
         <div class="legend-box">
             <strong>Map Colours (Green to Red):</strong> &nbsp;
             <span class="legend-badge" style="background:#16a34a;">🟢 Green</span> <strong>Dense standing crop</strong> &nbsp; | &nbsp;
@@ -519,7 +478,6 @@ with col_info:
     s_hv = hv[hv["block_id"] == active_field].groupby("date")["hv_db"].mean().sort_index()
     s_nd = nd[nd["block_id"] == active_field].sort_values("date")
 
-    # Plain English Narrative
     # Plain English Narrative Callout
     st.markdown("#### 📋 Field Summary")
     
