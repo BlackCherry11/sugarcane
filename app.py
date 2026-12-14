@@ -17,6 +17,8 @@ from plotly.subplots import make_subplots
 import streamlit as st
 from streamlit_folium import st_folium
 
+from sugarcane_rules import AGREE_DB, CHANGED_DB, NDVI_FELL, SHARP_DB, field_status
+
 # ---------------------------------------------------------------- Configuration
 D = "data/processed/dashboard"
 COMPARISON_CSV = "data/processed/fields_ndvi_hv_comparison.csv"
@@ -30,14 +32,8 @@ STATUS_COLOURS = {"Changed sharply": "#dc2626", "Changed": "#fbb315", "No change
 CHANGE_COLOURS = ["#b3261e", "#f4a6a6", "#efefef", "#84b9f3", "#1757ac"]
 SIGNAL_COLOURS = ["#b6d5f8", "#338ced", "#0e3d7e"]
 
-# Status rule, applied to each field's biggest drop between two consecutive radar
-# dates (field median, both passes averaged; see compare_fields_ndvi_hv.py):
-#   Changed sharply: drop <= SHARP_DB, or a cross-sensor "real_drop"
-#                    (radar <= -3 dB together with NDVI <= NDVI_FELL)
-#   Changed:         drop <= CHANGED_DB
-#   No change:       anything smaller
-SHARP_DB, CHANGED_DB = -3.5, -1.5
-NDVI_FELL = -0.15   # NDVI drop that counts as "greenness fell" (same as real_drop)
+# The status rule (thresholds and logic) lives in sugarcane_rules.py, shared with
+# the data pipeline in scripts/sugarcane/.
 FEW_PHOTOS = 6      # fewer fully clear photos than this: greenness is less certain
 
 st.set_page_config(
@@ -220,12 +216,7 @@ for f in gj["features"]:
     else:
         real, drop_db, corr, window, ndvi_window, ndvi_drop, n_clear = False, 0.0, 0.0, "", "", 0.0, 0
 
-    if real or drop_db <= SHARP_DB:
-        category = "Changed sharply"
-    elif drop_db <= CHANGED_DB:
-        category = "Changed"
-    else:
-        category = "No change"
+    category = field_status(drop_db, real)
     greenness_fell = ndvi_drop <= NDVI_FELL
     if not has_data:
         note = " · not enough data"
@@ -582,7 +573,7 @@ with col_info:
 - **Biggest radar drop between consecutive dates:** `{meta['drop_db']:.1f} dB` ({meta['window']}).
 - **Biggest NDVI drop between consecutive clear photos:** `{meta['ndvi_drop']:.2f}` ({meta['ndvi_window']}; {meta['n_clear']} clear photos).
 - **Radar–NDVI correlation over the season (r):** `{meta['corr']:.2f}`.
-- **Status rule:** red if the radar drop is ≤ {SHARP_DB} dB, or ≤ −3 dB together with an NDVI drop of at least {-NDVI_FELL:.2f}; amber if ≤ {CHANGED_DB} dB; green otherwise.
+- **Status rule:** red if the radar drop is ≤ {SHARP_DB} dB, or ≤ {AGREE_DB} dB together with an NDVI drop of at least {-NDVI_FELL:.2f}; amber if ≤ {CHANGED_DB} dB; green otherwise.
 - **False-alarm rate for these statuses:** not measured yet; that needs ground records from the estate. The spot test in `false_alarm_test.py` (3 dB: 7.6% of 30 m spots flagged; 4 dB on both passes: about 0.5% of 50 m spots) compares small spots with the rest of their field and does not apply to whole-field status.
 """)
 
