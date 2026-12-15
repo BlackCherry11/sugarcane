@@ -11,23 +11,32 @@ Steps
   4. check_release_jump.py           stops here if the radar jumps where NASA's release changes
   5. compare_fields_ndvi_hv.py       biggest drops and field status
   6. build_fields_for_pilot_page.py  the files app.py reads
+  7. threat watch (skip with --skip-alerts): bare_ground_patches.py (Sentinel-2 since 2019),
+     radar_check_patches.py, scan_field_spots.py, field_edges.py, then build_alerts.py, which
+     compares the alerts with the previous run (new / growing / same) for the Alerts page
 It ends by listing the fields whose status changed. Nothing is committed or pushed: look at the
 dashboard locally first (streamlit run app.py), then commit data/processed/dashboard/ and
-data/processed/fields_ndvi_hv_comparison.csv. Pushing feature/sugarcane-pilot updates the live app.
+data/processed/fields_ndvi_hv_comparison.csv (git add shows which dashboard files are tracked). Pushing feature/sugarcane-pilot updates the live app.
 Needs the NASA Earthdata login in ~/.netrc and Earth Engine access for GEE_PROJECT_ID in config.py.
 """
 import argparse
+import os
+import runpy
 import warnings
 
 import pandas as pd
 
+import bare_ground_patches
 import batch_read_nisar
+import build_alerts
 import build_fields_for_pilot_page
 import check_release_jump
 import compare_fields_ndvi_hv
+import field_edges
 import fields_nisar_series
+import radar_check_patches
 import s2_field_ndvi
-from common import COMPARISON_CSV
+from common import COMPARISON_CSV, ROOT
 from sugarcane_rules import STATUSES, field_status
 
 
@@ -59,7 +68,21 @@ def report_changes(before, after):
               ", ".join(str(i) for i in moved.index))
 
 
-def main(dry=False, ignore_jump=False):
+def threat_watch():
+    print("\n== 7. threat watch")
+    bare_ground_patches.main()
+    radar_check_patches.main()
+    here = os.getcwd()
+    os.chdir(ROOT)                      # scan_field_spots.py uses paths relative to the repo root
+    try:
+        runpy.run_path(str(ROOT / "scripts/sugarcane/scan_field_spots.py"), run_name="__main__")
+    finally:
+        os.chdir(here)
+    field_edges.main()
+    build_alerts.main()
+
+
+def main(dry=False, ignore_jump=False, skip_alerts=False):
     print("== 1. radar scenes")
     batch_read_nisar.main(run=not dry)
     if dry:
@@ -80,6 +103,8 @@ def main(dry=False, ignore_jump=False):
     print("\n== 6. dashboard files")
     build_fields_for_pilot_page.main()
     report_changes(before, status_table(COMPARISON_CSV))
+    if not skip_alerts:
+        threat_watch()
 
 
 if __name__ == "__main__":
@@ -88,5 +113,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry", action="store_true", help="list what is new; fetch nothing")
     ap.add_argument("--ignore-jump", action="store_true", help="rebuild even if the release check flags a jump")
+    ap.add_argument("--skip-alerts", action="store_true", help="leave out step 7 (the threat watch)")
     a = ap.parse_args()
-    main(a.dry, a.ignore_jump)
+    main(a.dry, a.ignore_jump, a.skip_alerts)

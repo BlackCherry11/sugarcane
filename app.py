@@ -269,6 +269,7 @@ last_photo = pd.Timestamp(nd["date"].max())
 first_seen = min(dates[0], pd.Timestamp(nd["date"].min()))
 
 st.title("🌾 Mahonda Sugarcane Monitor")
+st.page_link("pages/2_Alerts.py", label="Alerts: places to check for sand digging, unplanned cutting and grazing", icon="🚩")
 st.caption(
     f"Monitoring {len(all_field_ids)} hand-drawn estate fields ({total_ha:.0f} hectares) around the Mahonda Sugar Mill. "
     "Combines regular satellite photos (greenness) with cloud-penetrating radar."

@@ -1,0 +1,71 @@
+# Monthly threat watch for the Mahonda pilot: fetch new radar and photos, rebuild the field
+# statuses and the alerts (sand pits, new clearing, cut patches, weak edges), commit the dashboard files.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   GEE_SERVICE_ACCOUNT_KEY  JSON key of a service account in the Earth Engine project, registered
+#                            for Earth Engine (https://developers.google.com/earth-engine/guides/service_account)
+#   EARTHDATA_NETRC          one line: machine urs.earthdata.nasa.gov login <user> password <password>
+# and one repository variable: GEE_PROJECT_ID (e.g. sugar-517811).
+# Radar tiles are kept between runs in the Actions cache, so only new scenes are read.
+name: Monthly threat watch
+
+on:
+  schedule:
+    - cron: "0 5 2 * *"      # 08:00 in Zanzibar on the 2nd of every month
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          pip install earthengine-api geopandas rasterio pyproj shapely scipy h5py earthaccess asf_search pandas numpy
+
+      - name: Credentials
+        env:
+          KEY: ${{ secrets.GEE_SERVICE_ACCOUNT_KEY }}
+          NETRC: ${{ secrets.EARTHDATA_NETRC }}
+          PROJECT: ${{ vars.GEE_PROJECT_ID }}
+        run: |
+          test -n "$KEY" && test -n "$NETRC" && test -n "$PROJECT" || { echo "Missing secrets or GEE_PROJECT_ID"; exit 1; }
+          printf '%s' "$KEY" > "$RUNNER_TEMP/gee.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gee.json" >> "$GITHUB_ENV"
+          printf '%s\n' "$NETRC" > ~/.netrc && chmod 600 ~/.netrc
+          sed "s/your-gee-project-id-here/$PROJECT/" config.example.py > config.py
+
+      - name: Restore radar and photo tables
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/processed/nisar_mahonda
+            data/processed/s2_field_ndvi.csv
+            data/processed/fields_nisar_series.csv
+          key: mahonda-data-${{ github.run_id }}
+          restore-keys: mahonda-data-
+
+      - name: Update data and alerts
+        run: python scripts/sugarcane/update_data.py
+
+      - name: Commit dashboard files
+        run: |
+          git config user.name "mahonda-watch"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/processed/dashboard data/processed/fields_ndvi_hv_comparison.csv
+          git diff --cached --quiet && { echo "Nothing changed"; exit 0; }
+          git commit -m "data: monthly threat watch $(date -u +%Y-%m-%d)"
+          git push

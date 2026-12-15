@@ -6,6 +6,8 @@ data/processed/dashboard/*
 !data/processed/dashboard/mahonda_blocks_fields.geojson
 !data/processed/dashboard/mahonda_hv_fields.csv
 !data/processed/dashboard/mahonda_ndvi_fields.csv
+!data/processed/dashboard/mahonda_alerts.csv
+!data/processed/dashboard/mahonda_bare_patches.geojson
 *.tif
 __pycache__/
 .ipynb_checkpoints/
