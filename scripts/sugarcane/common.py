@@ -78,3 +78,22 @@ def short_release(release):
     """'NISAR_L2_GCOV_PROVISIONAL_V1' -> 'provisional V1'; 'NISAR_L2_GCOV_V1' -> 'V1'."""
     r = re.sub(r"^NISAR_L2_GCOV_?", "", release.upper())
     return " ".join(w if re.fullmatch(r"V\d+", w) else w.lower() for w in r.split("_")) or release
+
+
+def ee_init():
+    """Start Earth Engine on GEE_PROJECT_ID. Uses the service account key named by the
+    GEE_SERVICE_ACCOUNT_FILE environment variable if it is set (the monthly GitHub job),
+    otherwise your own login from `earthengine authenticate`."""
+    import json
+    import os
+
+    import ee
+
+    from config import GEE_PROJECT_ID
+    key = os.environ.get("GEE_SERVICE_ACCOUNT_FILE")
+    if key:
+        with open(key) as f:
+            email = json.load(f)["client_email"]
+        ee.Initialize(ee.ServiceAccountCredentials(email, key), project=GEE_PROJECT_ID)
+    else:
+        ee.Initialize(project=GEE_PROJECT_ID)

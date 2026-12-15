@@ -162,8 +162,8 @@ def to_table(gj, qs, fields):
 def main(start=START, end=None, min_quarters=3):
     import ee
 
-    from config import GEE_PROJECT_ID
-    ee.Initialize(project=GEE_PROJECT_ID)
+    from common import ee_init
+    ee_init()
     end = end or date.today().isoformat()
     w, s, e, n = MAHONDA_AOI_BOUNDS
     region = ee.Geometry.Rectangle([w, s, e, n], "EPSG:4326", False)

@@ -35,8 +35,8 @@ def fetch(start, end, feats=None):
     """Per-field NDVI rows for every Sentinel-2 image in [start, end)."""
     import ee
 
-    from config import GEE_PROJECT_ID
-    ee.Initialize(project=GEE_PROJECT_ID)
+    from common import ee_init
+    ee_init()
     feats = feats or field_collection()
     reducer = ee.Reducer.median().combine(ee.Reducer.mean(), sharedInputs=False)
 

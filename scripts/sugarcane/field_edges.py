@@ -35,8 +35,8 @@ OUT = DASHBOARD_DIR / "mahonda_field_edges.csv"
 def main():
     import ee
 
-    from config import GEE_PROJECT_ID
-    ee.Initialize(project=GEE_PROJECT_ID)
+    from common import ee_init
+    ee_init()
     f = load_fields(shrink=False)
     rings, cores, ring_geom = [], [], {}
     for g, i in zip(f.geometry, f.field_id):

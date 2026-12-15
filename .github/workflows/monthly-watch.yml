@@ -44,7 +44,7 @@ jobs:
         run: |
           test -n "$KEY" && test -n "$NETRC" && test -n "$PROJECT" || { echo "Missing secrets or GEE_PROJECT_ID"; exit 1; }
           printf '%s' "$KEY" > "$RUNNER_TEMP/gee.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gee.json" >> "$GITHUB_ENV"
+          echo "GEE_SERVICE_ACCOUNT_FILE=$RUNNER_TEMP/gee.json" >> "$GITHUB_ENV"
           printf '%s\n' "$NETRC" > ~/.netrc && chmod 600 ~/.netrc
           sed "s/your-gee-project-id-here/$PROJECT/" config.example.py > config.py
 

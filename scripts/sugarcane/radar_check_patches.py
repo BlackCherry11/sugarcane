@@ -134,8 +134,8 @@ def add_s2(t):
     import ee
 
     from bare_ground_patches import quarterly_composites, quarters
-    from config import GEE_PROJECT_ID
-    ee.Initialize(project=GEE_PROJECT_ID)
+    from common import ee_init
+    ee_init()
     today = date.today()
     q = quarters(pd.Timestamp(today) - pd.Timedelta(days=1), today.isoformat())
     pts = ee.FeatureCollection([ee.Feature(ee.Geometry.Point([x, y], f"EPSG:{UTM_EPSG}").buffer(30), {"i": i})
