@@ -53,6 +53,19 @@ On 14 December 2026 the check found no jump between the two releases. At places 
 change, the step from 21 October to 2 November was −0.15 dB on the ascending pass and +0.50 dB
 on the descending pass; normal 12-day steps reached ±0.6 dB.
 
+## Candidate sand pits (bare-ground patches)
+
+Places anywhere in the radar window that lost their vegetation and have stayed bare (or flooded)
+for at least two clear quarters, from Sentinel-2 since 2019. A harvested field regrows within a few
+months, so it is not flagged; a sand pit, new building, fallow plot or pond is. Every patch needs a
+look on high-resolution imagery or on the ground.
+
+- `bare_ground_patches_gee.js`: paste into the [Earth Engine Code Editor](https://code.earthengine.google.com)
+  and press Run. Shows the patches on a map, prints a table, and offers CSV and GeoJSON exports to
+  Google Drive in the Tasks tab. The field outlines are inside the script; nothing to upload.
+- `bare_ground_patches.py`: the same method from Python (needs `GEE_PROJECT_ID`); writes
+  `dashboard/mahonda_bare_patches.geojson` and `.csv`. Not part of `update_data.py` yet.
+
 ## Other scripts
 
 - `false_alarm_test.py` and `scan_field_spots.py`: the spot tests behind the 7.6% and about 0.5%
