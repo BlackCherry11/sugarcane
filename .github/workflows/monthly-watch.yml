@@ -6,6 +6,9 @@
 #                            for Earth Engine (https://developers.google.com/earth-engine/guides/service_account)
 #   EARTHDATA_NETRC          one line: machine urs.earthdata.nasa.gov login <user> password <password>
 # and one repository variable: GEE_PROJECT_ID (e.g. sugar-517811).
+# Optional, to email the report: secrets SMTP_USER and SMTP_PASSWORD (a Gmail address and its app
+# password) and REPORT_TO (addresses, comma-separated). Without them the run still succeeds.
+# The PDFs (report and evidence pack) are kept with each run under "Artifacts", not committed.
 # Radar tiles are kept between runs in the Actions cache, so only new scenes are read.
 name: Monthly threat watch
 
@@ -34,7 +37,7 @@ jobs:
 
       - name: Install
         run: |
-          pip install earthengine-api geopandas rasterio pyproj shapely scipy h5py earthaccess asf_search pandas numpy
+          pip install earthengine-api geopandas rasterio pyproj shapely scipy h5py earthaccess asf_search pandas numpy matplotlib
 
       - name: Credentials
         env:
@@ -58,8 +61,21 @@ jobs:
           key: mahonda-data-${{ github.run_id }}
           restore-keys: mahonda-data-
 
-      - name: Update data and alerts
-        run: python scripts/sugarcane/update_data.py
+      - name: Update data, alerts and reports
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          REPORT_TO: ${{ secrets.REPORT_TO }}
+        run: python scripts/sugarcane/update_data.py --reports
+
+      - name: Keep the PDFs with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: mahonda-reports
+          path: |
+            data/processed/reports/
+            data/processed/evidence/
+          retention-days: 90
 
       - name: Commit dashboard files
         run: |

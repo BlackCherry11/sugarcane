@@ -85,6 +85,32 @@ computer running the app; like the field log, they are not shared or committed.
 the dashboard files. It needs the repository secrets `GEE_SERVICE_ACCOUNT_KEY` and
 `EARTHDATA_NETRC`, and the variable `GEE_PROJECT_ID` (details at the top of the file).
 
+## Fire scars, harvest tracker, crop health
+
+- `fire_scars.py`: burned ground since 1 June, from Sentinel-2. It looks for a sharp fall in the burn
+  ratio, with ground that is dark (charred) rather than bare soil, seen in at least two clear photos.
+  It stays well clear of clouds and checks NASA FIRMS hot spots. Inside a field, a scar may be a
+  planned pre-harvest burn. It takes about 8 minutes, most of it downloading photos.
+- `harvest_and_health.py`: which fields were cut this season and when (greenness falls, confirmed by
+  radar where possible), and crop health. It flags standing fields well below the other standing
+  fields, and cut fields that are not regrowing while fields cut in the same month are. Grazing on
+  the young cane is one cause. It needs no internet. The **Harvest tracker** page
+  (`pages/3_Harvest_tracker.py`) shows the result.
+
+Both feed `build_alerts.py` (kinds: Fire scar, Slow regrowth, Falling behind).
+
+## Reports and email
+
+`update_data.py --reports` adds step 8:
+- `evidence_pack.py`: a PDF with one page per top sand-pit or clearing site. Each page has a
+  true-colour image per year since 2019, the site's greenness each quarter, and radar since June.
+  `--ids A001 A004` picks the sites.
+- `monthly_report.py`: a one-page PDF for estate management, plus a short text summary.
+- `send_report_email.py`: emails both PDFs if `SMTP_USER`, `SMTP_PASSWORD` and `REPORT_TO` are set
+  (for Gmail, use an app password). Otherwise it sends nothing.
+The PDFs go to `data/processed/reports/` and `evidence/`. They aren't committed, and the monthly
+GitHub job keeps them with each run under Artifacts.
+
 ## Other scripts
 
 - `false_alarm_test.py` and `scan_field_spots.py`: the spot tests behind the 7.6% and about 0.5%

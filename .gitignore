@@ -8,6 +8,10 @@ data/processed/dashboard/*
 !data/processed/dashboard/mahonda_ndvi_fields.csv
 !data/processed/dashboard/mahonda_alerts.csv
 !data/processed/dashboard/mahonda_bare_patches.geojson
+!data/processed/dashboard/mahonda_harvest_tracker.csv
+!data/processed/dashboard/mahonda_crop_health.csv
+!data/processed/dashboard/mahonda_fire_scars.geojson
+!data/processed/dashboard/mahonda_fire_scars.csv
 *.tif
 __pycache__/
 .ipynb_checkpoints/

@@ -26,7 +26,10 @@ KIND_STYLE = {
     "New clearing since June": ("#f97316", "🆕"),
     "Cut patch in field": ("#a855f7", "✂️"),
     "Field left bare": ("#eab308", "🟫"),
-    "Weak field edge": ("#0ea5e9", "🐄"),
+    "Fire scar": ("#b91c1c", "🔥"),
+    "Slow regrowth": ("#22d3ee", "🐄"),
+    "Falling behind": ("#84cc16", "🩺"),
+    "Weak field edge": ("#0ea5e9", "〰️"),
     "Radar-only clearing": ("#94a3b8", "📡"),
     "New building": ("#64748b", "🏠"),
 }
@@ -213,6 +216,14 @@ with st.expander("How these alerts are made"):
 - **Weak field edge:** a field's edge has become less green than its middle, which is unusual for
   that field. It could be grazing, but it could also be dust or a road. This is the least certain
   kind of alert.
+- **Fire scar:** ground that turned dark and charred in at least two clear photos. Outside the
+  fields it is a bush or grass fire. Inside a field it is often a planned burn before harvest, so
+  it is kept at low priority until the harvest schedule shows it wasn't planned.
+- **Slow regrowth:** a field cut more than 10 weeks ago that is still not green, while fields cut
+  in the same month have grown back. Cattle grazing on the young cane is a common cause, but so
+  are replanting and a failed ratoon.
+- **Falling behind:** a standing field that is clearly less green than the estate's other standing
+  fields. It could be drought, pests, waterlogging or weeds.
 - **Change** compares each alert with the previous monthly run. Scout findings are saved on the
   computer running this app and are not shared yet.
 """)

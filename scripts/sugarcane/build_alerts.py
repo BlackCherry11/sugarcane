@@ -8,6 +8,8 @@ Reads what the other scripts wrote to data/processed/dashboard/ (any that are mi
   mahonda_radar_new_bare.csv      (radar_check_patches.py)
   mahonda_disturbances.csv        (scan_field_spots.py)
   mahonda_field_edges.csv         (field_edges.py)
+  mahonda_fire_scars.csv          (fire_scars.py)
+  mahonda_crop_health.csv         (harvest_and_health.py)
 and writes mahonda_alerts.csv, which the Alerts page of app.py reads. Before overwriting, it compares
 each alert with the previous file. A match is the same kind of alert within MATCH_M metres. Each
 alert keeps the date it was first flagged and gets a change:
@@ -27,6 +29,12 @@ Kinds, with how sure the data can be (no alert has been checked on the ground ye
   New building              bare in photos, radar sees walls or roofs (info)
   Weak field edge           edge less green than the middle, unusual for that field: possible
                             grazing (low)
+  Fire scar                 burned ground in two or more photos. Outside the fields: bush or grass
+                            fire (medium, high with a FIRMS hot spot). Inside a field: often a planned
+                            pre-harvest burn, so low until the harvest schedule says otherwise
+  Slow regrowth             cut 10+ weeks ago and still not green while fields cut the same month
+                            are: grazing on the young cane, replanting or a failed ratoon (medium)
+  Falling behind            standing field well below the estate's other standing fields (medium)
 """
 from datetime import date
 
@@ -100,7 +108,46 @@ def collect():
                              detail=f"The edge of field {r.field_id} is less green than its middle "
                                     f"(gap {r.gap_last:+.2f} NDVI vs usual {r.gap_usual:+.2f}). Possible grazing; "
                                     "the point marks the weakest stretch of edge."))
+    fs = read("mahonda_fire_scars.csv")
+    if fs is not None:
+        for r in fs.itertuples():
+            inside = r.field_id > 0 or r.share_in_fields >= 0.5
+            conf = "high" if r.hotspot else "low" if inside else "medium"
+            where = (f"inside field {r.field_id}" if r.field_id > 0 else "mostly inside estate fields" if inside
+                     else "outside the fields")
+            rows.append(dict(lat=r.lat, lon=r.lon, area_ha=r.area_ha, field_id=int(r.field_id),
+                             seen_since=pd.Timestamp(r.burned_on).strftime("%d %b %Y"), kind="Fire scar",
+                             confidence=conf,
+                             detail=f"Burned ground first seen on {pd.Timestamp(r.burned_on):%d %b %Y}, {where} "
+                                    f"(burn strength dNBR {r.dnbr})."
+                                    + (" A NASA FIRMS fire hot spot was recorded nearby." if r.hotspot else "")
+                                    + (" Cane is often burned before harvest: check the schedule." if inside else "")))
+    ch = read("mahonda_crop_health.csv")
+    if ch is not None:
+        centre = field_centres()
+        for r in ch[ch.check.fillna("") != ""].itertuples():
+            lat, lon = centre.get(int(r.field_id), (np.nan, np.nan))
+            kind = "Slow regrowth" if r.check == "slow regrowth" else "Falling behind"
+            rows.append(dict(lat=lat, lon=lon, area_ha=r.area_ha, field_id=int(r.field_id), seen_since=r.ndvi_now_date,
+                             kind=kind, confidence="medium",
+                             detail=f"Field {r.field_id}: {r.reason}. "
+                                    + ("Possible grazing on the young cane, replanting or a failed ratoon."
+                                       if kind == "Slow regrowth" else
+                                       "Possible drought stress, pests, waterlogging or weeds.")))
     return pd.DataFrame(rows)
+
+
+def field_centres():
+    import json
+
+    p = DASHBOARD_DIR / "mahonda_blocks_fields.geojson"
+    out = {}
+    for f in json.loads(p.read_text())["features"]:
+        pts = np.array([c for ring in (f["geometry"]["coordinates"] if f["geometry"]["type"] == "Polygon"
+                                       else [r for poly in f["geometry"]["coordinates"] for r in poly])
+                        for c in ring])
+        out[int(f["properties"]["block_id"])] = (round(float(pts[:, 1].mean()), 6), round(float(pts[:, 0].mean()), 6))
+    return out
 
 
 def metres(lat1, lon1, lat2, lon2):

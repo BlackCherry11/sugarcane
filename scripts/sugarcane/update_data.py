@@ -12,8 +12,11 @@ Steps
   5. compare_fields_ndvi_hv.py       biggest drops and field status
   6. build_fields_for_pilot_page.py  the files app.py reads
   7. threat watch (skip with --skip-alerts): bare_ground_patches.py (Sentinel-2 since 2019),
-     radar_check_patches.py, scan_field_spots.py, field_edges.py, then build_alerts.py, which
-     compares the alerts with the previous run (new / growing / same) for the Alerts page
+     radar_check_patches.py, scan_field_spots.py, field_edges.py, fire_scars.py,
+     harvest_and_health.py, then build_alerts.py, which compares the alerts with the previous
+     run (new / growing / same) for the Alerts page
+  8. reports (with --reports): evidence_pack.py and monthly_report.py write PDFs to
+     data/processed/evidence/ and reports/, and send_report_email.py emails them if email is set up
 It ends by listing the fields whose status changed. Nothing is committed or pushed: look at the
 dashboard locally first (streamlit run app.py), then commit data/processed/dashboard/ and
 data/processed/fields_ndvi_hv_comparison.csv (git add shows which dashboard files are tracked). Pushing feature/sugarcane-pilot updates the live app.
@@ -32,8 +35,13 @@ import build_alerts
 import build_fields_for_pilot_page
 import check_release_jump
 import compare_fields_ndvi_hv
+import evidence_pack
 import field_edges
 import fields_nisar_series
+import fire_scars
+import harvest_and_health
+import monthly_report
+import send_report_email
 import radar_check_patches
 import s2_field_ndvi
 from common import COMPARISON_CSV, ROOT
@@ -79,10 +87,19 @@ def threat_watch():
     finally:
         os.chdir(here)
     field_edges.main()
+    fire_scars.main()
+    harvest_and_health.main()
     build_alerts.main()
 
 
-def main(dry=False, ignore_jump=False, skip_alerts=False):
+def reports():
+    print("\n== 8. reports")
+    evidence_pack.main()
+    monthly_report.main()
+    send_report_email.main()
+
+
+def main(dry=False, ignore_jump=False, skip_alerts=False, with_reports=False):
     print("== 1. radar scenes")
     batch_read_nisar.main(run=not dry)
     if dry:
@@ -105,6 +122,8 @@ def main(dry=False, ignore_jump=False, skip_alerts=False):
     report_changes(before, status_table(COMPARISON_CSV))
     if not skip_alerts:
         threat_watch()
+        if with_reports:
+            reports()
 
 
 if __name__ == "__main__":
@@ -114,5 +133,6 @@ if __name__ == "__main__":
     ap.add_argument("--dry", action="store_true", help="list what is new; fetch nothing")
     ap.add_argument("--ignore-jump", action="store_true", help="rebuild even if the release check flags a jump")
     ap.add_argument("--skip-alerts", action="store_true", help="leave out step 7 (the threat watch)")
+    ap.add_argument("--reports", action="store_true", help="also make the PDFs and send the email (step 8)")
     a = ap.parse_args()
-    main(a.dry, a.ignore_jump, a.skip_alerts)
+    main(a.dry, a.ignore_jump, a.skip_alerts, a.reports)
