@@ -7,7 +7,7 @@
 // Same method as scripts/sugarcane/bare_ground_patches.py (Python version of this script).
 //
 // Why this separates a sand pit from a harvest: cut cane (and ratoon regrowth) is green again
-// within a few months, so a harvested field is bare in at most one quarterly composite. A sand
+// within a few months, so a harvested field is bare in at most one or two quarterly composites. A sand
 // pit, a new building or a cleared plot stays bare (or fills with water) quarter after quarter.
 // The whole radar window is searched, not only the 79 fields, because pits are usually at the
 // margins.
@@ -31,7 +31,7 @@
 var START_YEAR = 2019;  // Sentinel-2 L2A (surface reflectance) over Zanzibar starts around December 2018
 var BARE = 0.25;        // NDVI below this: bare soil, sand or water
 var VEG = 0.45;         // NDVI at or above this: vegetated (cane, grass, bush)
-var MIN_QUARTERS = 2;   // clear bare quarters in a row, up to now, needed for a flag
+var MIN_QUARTERS = 3;   // clear bare quarters in a row, up to now (a harvest can stay bare for two)
 var MIN_PIXELS = 5;     // smallest patch: 5 connected 10 m pixels = 0.05 ha
 var CRS = 'EPSG:32737'; // UTM 37S, as in the Python pipeline
 
@@ -62,7 +62,7 @@ var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED').filterBounds(region).
   var clear = scl.neq(3).and(scl.neq(8)).and(scl.neq(9)).and(scl.neq(10));
   var ndvi = img.normalizedDifference(['B8', 'B4']).rename('ndvi');
   var mndwi = img.normalizedDifference(['B3', 'B11']).rename('mndwi');   // > 0: open water
-  return ndvi.addBands(mndwi).updateMask(clear);
+  return ndvi.addBands(mndwi).updateMask(clear).copyProperties(img, ['system:time_start']);
 });
 var EMPTY = ee.Image.constant([0, 0]).rename(['ndvi', 'mndwi']).updateMask(0);  // a quarter with no photo
 var comps = quarters.map(function (x) {

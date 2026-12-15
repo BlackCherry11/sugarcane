@@ -56,7 +56,7 @@ on the descending pass; normal 12-day steps reached ±0.6 dB.
 ## Candidate sand pits (bare-ground patches)
 
 Places anywhere in the radar window that lost their vegetation and have stayed bare (or flooded)
-for at least two clear quarters, from Sentinel-2 since 2019. A harvested field regrows within a few
+for at least three clear quarters, from Sentinel-2 since 2019. A harvested field regrows within a few
 months, so it is not flagged; a sand pit, new building, fallow plot or pond is. Every patch needs a
 look on high-resolution imagery or on the ground.
 

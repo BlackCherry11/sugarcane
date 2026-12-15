@@ -2,10 +2,10 @@
 
 Crop type in this area is ASSUMED to be sugarcane (not yet confirmed).
     python scripts/sugarcane/bare_ground_patches.py              # 2019 to today, whole radar window
-    python scripts/sugarcane/bare_ground_patches.py --start 2020-01-01 --min-quarters 3
+    python scripts/sugarcane/bare_ground_patches.py --start 2020-01-01 --min-quarters 4
 
 Why this separates a sand pit from a harvest: cut cane (and ratoon regrowth) is green again within
-a few months, so a harvested field is bare in at most one quarterly composite. A sand pit, a new
+a few months, so a harvested field is bare in at most one or two quarterly composites. A sand pit, a new
 building or a cleared plot stays bare (or fills with water) quarter after quarter. Looking at the
 whole radar window (not only the 79 fields) matters because pits are usually at the margins.
 
@@ -64,7 +64,7 @@ def quarterly_composites(region, qs):
         clear = scl.neq(3).And(scl.neq(8)).And(scl.neq(9)).And(scl.neq(10))
         ndvi = img.normalizedDifference(["B8", "B4"]).rename("ndvi")
         mndwi = img.normalizedDifference(["B3", "B11"]).rename("mndwi")  # > 0: open water
-        return ndvi.addBands(mndwi).updateMask(clear)
+        return ndvi.addBands(mndwi).updateMask(clear).copyProperties(img, ["system:time_start"])
 
     s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(region).map(prep)
     empty = ee.Image.constant([0, 0]).rename(["ndvi", "mndwi"]).updateMask(0)  # a quarter with no photo
@@ -159,7 +159,7 @@ def to_table(gj, qs, fields):
     return g[cols]
 
 
-def main(start=START, end=None, min_quarters=2):
+def main(start=START, end=None, min_quarters=3):
     import ee
 
     from config import GEE_PROJECT_ID
@@ -185,7 +185,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--start", default=START, help=f"first day of the history (default {START})")
     ap.add_argument("--end", help="day after the last day (default: today)")
-    ap.add_argument("--min-quarters", type=int, default=2,
-                    help="clear bare quarters in a row, up to now, needed for a flag (default 2)")
+    ap.add_argument("--min-quarters", type=int, default=3,
+                    help="clear bare quarters in a row, up to now, needed for a flag (default 3: a harvest can stay bare for two quarters)")
     a = ap.parse_args()
     main(a.start, a.end, a.min_quarters)
