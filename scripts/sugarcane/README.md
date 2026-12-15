@@ -65,6 +65,10 @@ look on high-resolution imagery or on the ground.
   Google Drive in the Tasks tab. The field outlines are inside the script; nothing to upload.
 - `bare_ground_patches.py`: the same method from Python (needs `GEE_PROJECT_ID`); writes
   `dashboard/mahonda_bare_patches.geojson` and `.csv`. Not part of `update_data.py` yet.
+- `radar_check_patches.py`: needs the radar tiles. It adds NISAR to those patches and gives each one a
+  hint: building (bright HH), bare or pit (low HV), or still vegetated. It also finds ground outside the
+  fields that radar says went bare since June, and checks each spot against the latest quarter of
+  Sentinel-2.
 
 ## Other scripts
 
