@@ -53,6 +53,38 @@ On 14 December 2026 the check found no jump between the two releases. At places 
 change, the step from 21 October to 2 November was −0.15 dB on the ascending pass and +0.50 dB
 on the descending pass; normal 12-day steps reached ±0.6 dB.
 
+## Candidate sand pits (bare-ground patches)
+
+Places anywhere in the radar window that lost their vegetation and have stayed bare (or flooded)
+for at least three clear quarters, from Sentinel-2 since 2019. A harvested field regrows within a few
+months, so it is not flagged; a sand pit, new building, fallow plot or pond is. Every patch needs a
+look on high-resolution imagery or on the ground.
+
+- `bare_ground_patches_gee.js`: paste into the [Earth Engine Code Editor](https://code.earthengine.google.com)
+  and press Run. Shows the patches on a map, prints a table, and offers CSV and GeoJSON exports to
+  Google Drive in the Tasks tab. The field outlines are inside the script; nothing to upload.
+- `bare_ground_patches.py`: the same method from Python (needs `GEE_PROJECT_ID`); writes
+  `dashboard/mahonda_bare_patches.geojson` and `.csv`. Not part of `update_data.py` yet.
+- `radar_check_patches.py`: needs the radar tiles. It adds NISAR to those patches and gives each one a
+  hint: building (bright HH), bare or pit (low HV), or still vegetated. It also finds ground outside the
+  fields that radar says went bare since June, and checks each spot against the latest quarter of
+  Sentinel-2.
+
+## Alerts page and the monthly watch
+
+`update_data.py` now ends with a threat watch (step 7; skip it with `--skip-alerts`). It runs the
+two bare-ground scripts above, `scan_field_spots.py` (50 m cut patches inside fields) and
+`field_edges.py` (fields whose edges got weaker than their middle, a low-confidence grazing hint).
+`build_alerts.py` then merges everything into `dashboard/mahonda_alerts.csv`, comparing it with the
+previous file, so each alert is marked new, growing or same and keeps the date it was first flagged.
+The **Alerts** page (`pages/2_Alerts.py`, linked from the top of `app.py`) shows them on a map, with
+a check list and a form for scouts. Scout findings go to `dashboard/alert_scout_logs.csv` on the
+computer running the app; like the field log, they are not shared or committed.
+
+`.github/workflows/monthly-watch.yml` runs `update_data.py` on the 2nd of every month and commits
+the dashboard files. It needs the repository secrets `GEE_SERVICE_ACCOUNT_KEY` and
+`EARTHDATA_NETRC`, and the variable `GEE_PROJECT_ID` (details at the top of the file).
+
 ## Other scripts
 
 - `false_alarm_test.py` and `scan_field_spots.py`: the spot tests behind the 7.6% and about 0.5%
