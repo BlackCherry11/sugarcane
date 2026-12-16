@@ -1,0 +1,45 @@
+name: dev field checks
+on:
+  push:
+    branches: [claude/project-thread-zrf666]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install earthengine-api geopandas rasterio pyproj shapely scipy h5py pandas numpy matplotlib
+      - name: Credentials
+        env:
+          KEY: ${{ secrets.GEE_SERVICE_ACCOUNT_KEY }}
+          PROJECT: ${{ vars.GEE_PROJECT_ID }}
+        run: |
+          printf '%s' "$KEY" > "$RUNNER_TEMP/gee.json"
+          echo "GEE_SERVICE_ACCOUNT_FILE=$RUNNER_TEMP/gee.json" >> "$GITHUB_ENV"
+          sed "s/your-gee-project-id-here/$PROJECT/" config.example.py > config.py
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/processed/nisar_mahonda
+            data/processed/s2_field_ndvi.csv
+            data/processed/fields_nisar_series.csv
+          key: mahonda-data-none
+          restore-keys: mahonda-data-
+      - name: Run
+        run: |
+          cd scripts/sugarcane
+          [ -f ../../devout/s2_field_ndvi_history.csv ] && cp ../../devout/s2_field_ndvi_history.csv ../../data/processed/
+          python s2_field_ndvi.py
+          python harvest_and_health.py
+          python ratoon_history.py
+          python regrowth_gaps.py
+      - name: Save
+        run: |
+          mkdir -p devout && cp data/processed/s2_field_ndvi_history.csv data/processed/s2_field_ndvi.csv data/processed/dashboard/mahonda_ratoon_* data/processed/dashboard/mahonda_regrowth_* data/processed/dashboard/mahonda_harvest_tracker.csv data/processed/dashboard/mahonda_crop_health.csv devout/
+          git config user.name dev && git config user.email dev@users.noreply.github.com
+          git add -f devout && git commit -qm "dev outputs" && git push
