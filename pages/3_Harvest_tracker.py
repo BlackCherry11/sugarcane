@@ -1,7 +1,8 @@
 """
 Lumora — Mahonda harvest tracker: which fields were cut this season and when, how they are
 regrowing, and which fields look unhealthy. Reads data/processed/dashboard/mahonda_harvest_tracker.csv
-and mahonda_crop_health.csv, written by scripts/sugarcane/harvest_and_health.py.
+and mahonda_crop_health.csv, written by scripts/sugarcane/harvest_and_health.py, and the gaps in
+the cane from mahonda_regrowth_gaps.csv/.geojson, written by scripts/sugarcane/regrowth_gaps.py.
 """
 
 import json
@@ -36,10 +37,16 @@ def load():
     h = pd.read_csv(f"{D}/mahonda_crop_health.csv") if os.path.exists(f"{D}/mahonda_crop_health.csv") else None
     with open(f"{D}/mahonda_blocks_fields.geojson") as f:
         gj = json.load(f)
-    return t, h, gj
+    gaps, gaps_gj = None, None
+    if os.path.exists(f"{D}/mahonda_regrowth_gaps.csv"):
+        gaps = pd.read_csv(f"{D}/mahonda_regrowth_gaps.csv")
+    if os.path.exists(f"{D}/mahonda_regrowth_gaps.geojson"):
+        with open(f"{D}/mahonda_regrowth_gaps.geojson") as f:
+            gaps_gj = json.load(f)
+    return t, h, gj, gaps, gaps_gj
 
 
-t, health, gj = load()
+t, health, gj, gaps, gaps_gj = load()
 st.title("🌾 Harvest tracker")
 st.caption(
     "Which fields were cut this season and when, worked out from satellite photos (greenness) and radar. "
@@ -75,10 +82,16 @@ with col_map:
                                   "fillColor": STATUS_STYLE.get(f["properties"]["Status"], ("#888",))[0]},
         tooltip=folium.GeoJsonTooltip(fields=["Field", "Status", "Cut", "Now"], aliases=["", "", "Cut:", "Now:"]),
     ).add_to(m)
+    if gaps_gj is not None and gaps_gj.get("features"):
+        folium.GeoJson(gaps_gj, name="Gaps in the cane",
+                       style_function=lambda f: {"color": "#fde047", "weight": 2, "fillColor": "#fde047",
+                                                 "fillOpacity": 0.5},
+                       tooltip=folium.GeoJsonTooltip(fields=["field_id", "area_ha"], aliases=["Gap in field", "ha"]),
+                       ).add_to(m)
     m.fit_bounds(layer.get_bounds())
     st_folium(m, height=520, use_container_width=True, key="harvest_map", returned_objects=[])
-    st.caption("  ·  ".join(f"<span style='color:{c}'>■</span> {s}" for s, (c, _) in STATUS_STYLE.items()),
-               unsafe_allow_html=True)
+    st.caption("  ·  ".join(f"<span style='color:{c}'>■</span> {s}" for s, (c, _) in STATUS_STYLE.items())
+               + "  ·  <span style='color:#fde047'>■</span> gap in the cane", unsafe_allow_html=True)
 
 with col_chart:
     cut = t[t.cut_to.notna() & t.status.str.startswith("Cut")].copy()
@@ -101,6 +114,19 @@ with col_chart:
             st.write("No standing field is clearly behind the others.")
         st.caption("Slow regrowth after a cut can be cattle grazing on the young cane, replanting or a failed "
                    "ratoon. A standing field falling behind can be drought, pests, waterlogging or weeds.")
+    if gaps is not None:
+        g = gaps[gaps.check.fillna("") == "gappy"]
+        win = gaps.window.dropna().iloc[0] if gaps.window.notna().any() else ""
+        st.markdown(f"#### 🕳️ Gaps in the cane: {len(g)} field(s)")
+        if len(g):
+            for r in g.itertuples():
+                st.markdown(f"- **Field {r.field_id}**: {r.reason}. Go to `{r.lat:.5f}, {r.lon:.5f}`")
+        else:
+            st.write("No field has bare patches big enough to see.")
+        judged = int(gaps.field_ndvi.notna().sum())
+        st.caption(f"Photos {win}. {judged} of {len(gaps)} fields could be judged; the others were cut too "
+                   "recently, are still bare all over, or were too cloudy. Gaps smaller than about 20 m across "
+                   "can't be seen from Sentinel-2. Yellow outlines on the map.")
 
 st.subheader("📋 All fields")
 show = t[["field_id", "area_ha", "status", "cut_from", "cut_to", "cut_source", "radar_drop_db", "ndvi_now",
@@ -119,6 +145,11 @@ with st.expander("How this is worked out"):
 - **Regrowing:** the latest clear photo shows NDVI back above 0.5.
 - **Partly cut?:** the radar fell by 1.5 to 3.5 dB with no clear cut in the photos. Part of the
   field may have been cut, or the cane lodged.
+- **Gaps in the cane** looks at each pixel (10 m) of the latest 40 days of clear photos. A gap is a
+  patch of at least four pixels that is bare (NDVI below 0.35) and well below the rest of the
+  field. A field is listed when its gaps cover 8% or more of it and at least 0.25 ha, in standing
+  cane or 8+ weeks after a cut. Where the radar also sees less cane in the patch, the Alerts page
+  rates it high priority.
 - **Crop health** compares each standing field with all the other standing fields on the same
   clear dates. It also flags cut fields that are regrowing much more slowly than fields cut in the
   same month.

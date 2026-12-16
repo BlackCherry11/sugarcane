@@ -85,7 +85,7 @@ computer running the app; like the field log, they are not shared or committed.
 the dashboard files. It needs the repository secrets `GEE_SERVICE_ACCOUNT_KEY` and
 `EARTHDATA_NETRC`, and the variable `GEE_PROJECT_ID` (details at the top of the file).
 
-## Fire scars, harvest tracker, crop health
+## Fire scars, harvest tracker, crop health, gaps in the cane
 
 - `fire_scars.py`: burned ground since 1 June, from Sentinel-2. It looks for a sharp fall in the burn
   ratio, with ground that is dark (charred) rather than bare soil, seen in at least two clear photos.
@@ -97,7 +97,22 @@ the dashboard files. It needs the repository secrets `GEE_SERVICE_ACCOUNT_KEY` a
   the young cane is one cause. It needs no internet. The **Harvest tracker** page
   (`pages/3_Harvest_tracker.py`) shows the result.
 
-Both feed `build_alerts.py` (kinds: Fire scar, Slow regrowth, Falling behind).
+- `regrowth_gaps.py`: gaps in the cane. From the last 40 days of clear Sentinel-2 photos (clouds
+  masked with Cloud Score+), it finds bare patches inside fields that are otherwise green, in
+  standing cane or at least 8 weeks after a cut. A field is listed when gaps cover 8% or more of it
+  and at least 0.25 ha. The latest NISAR date is used as a cross-check: if the radar also sees less
+  cane in the patch, the alert is high priority. Gaps smaller than about 20 m across can't be seen.
+  It runs after `harvest_and_health.py` and is shown on the Harvest tracker page (yellow outlines).
+
+All three feed `build_alerts.py` (kinds: Fire scar, Slow regrowth, Falling behind, Gaps in cane).
+
+Not built yet, because the data can't support them reliably today: ageing ratoons (cut cycles here
+run about 18 months, so 2019 to 2026 holds only two or three cycles per field, and estate-wide brown
+spells such as early 2023 make cut dates uncertain; the estate's planting and ratoon records would
+fix that), drought stress (needs rainfall and crop-age data to separate it from young or cut cane),
+waterlogging (L-band radar under a full cane canopy is ambiguous and there is only one rainy season
+of NISAR data so far) and encroachment onto estate land (needs the estate boundary; buildings and
+tracks are mostly smaller than a 10 m pixel).
 
 ## Reports and email
 

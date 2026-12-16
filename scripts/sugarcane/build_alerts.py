@@ -10,6 +10,7 @@ Reads what the other scripts wrote to data/processed/dashboard/ (any that are mi
   mahonda_field_edges.csv         (field_edges.py)
   mahonda_fire_scars.csv          (fire_scars.py)
   mahonda_crop_health.csv         (harvest_and_health.py)
+  mahonda_regrowth_gaps.csv       (regrowth_gaps.py)
 and writes mahonda_alerts.csv, which the Alerts page of app.py reads. Before overwriting, it compares
 each alert with the previous file. A match is the same kind of alert within MATCH_M metres. Each
 alert keeps the date it was first flagged and gets a change:
@@ -35,6 +36,9 @@ Kinds, with how sure the data can be (no alert has been checked on the ground ye
   Slow regrowth             cut 10+ weeks ago and still not green while fields cut the same month
                             are: grazing on the young cane, replanting or a failed ratoon (medium)
   Falling behind            standing field well below the estate's other standing fields (medium)
+  Gaps in cane              bare patches covering 8%+ of an otherwise green field, 8+ weeks after a cut
+                            or in standing cane: dead stools, grazing, a wet or dry spot. High when the
+                            radar also sees less cane there, medium otherwise
 """
 from datetime import date
 
@@ -134,6 +138,15 @@ def collect():
                                     + ("Possible grazing on the young cane, replanting or a failed ratoon."
                                        if kind == "Slow regrowth" else
                                        "Possible drought stress, pests, waterlogging or weeds.")))
+    gp = read("mahonda_regrowth_gaps.csv")
+    if gp is not None:
+        for r in gp[gp.check.fillna("") == "gappy"].itertuples():
+            agrees = pd.notna(r.radar_gap_db) and r.radar_gap_db <= -2
+            rows.append(dict(lat=r.lat, lon=r.lon, area_ha=r.gap_ha, field_id=int(r.field_id),
+                             seen_since=str(r.window).split(" to ")[-1], kind="Gaps in cane",
+                             confidence="high" if agrees else "medium",
+                             detail=f"Field {r.field_id}: {r.reason}. The point marks the biggest gap. Possible dead "
+                                    "stools in an old ratoon, grazing, a wet or dry spot, or a partial cut."))
     return pd.DataFrame(rows)
 
 

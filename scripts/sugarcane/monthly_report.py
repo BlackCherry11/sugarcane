@@ -5,7 +5,7 @@ Crop type in this area is ASSUMED to be sugarcane (not yet confirmed).
 
 Reads data/processed/dashboard/ (alerts, harvest tracker, crop health, field outlines and radar
 dates) and writes one A4 page: key numbers, the spots to check first, harvest progress, fields that
-are not regrowing, and a sketch map. It needs no internet. It also writes the short plain-text
+are not regrowing or have gaps, and a sketch map. It needs no internet. It also writes the short plain-text
 summary that send_report_email.py puts in the email body.
 
 Output: data/processed/reports/mahonda_report_<date>.pdf and mahonda_report_<date>.txt
@@ -21,7 +21,7 @@ from common import DASHBOARD_DIR, PROCESSED
 
 OUT_DIR = PROCESSED / "reports"
 KIND_COLOUR = {"Possible sand pit": "#dc2626", "New clearing since June": "#f97316", "Fire scar": "#7f1d1d",
-               "Cut patch in field": "#a855f7", "Slow regrowth": "#0891b2", "Falling behind": "#65a30d",
+               "Cut patch in field": "#a855f7", "Slow regrowth": "#0891b2", "Falling behind": "#65a30d", "Gaps in cane": "#ca8a04",
                "Field left bare": "#ca8a04", "Weak field edge": "#0ea5e9"}
 SKIP = {"New building", "Radar-only clearing"}
 
@@ -38,7 +38,21 @@ def priority(alerts):
     return a.sort_values(["o1", "o2", "area_ha"], ascending=[True, True, False])
 
 
-def summary_text(alerts, tracker, health, made):
+def gappy(gaps):
+    return gaps[gaps.check.fillna("") == "gappy"] if gaps is not None else pd.DataFrame()
+
+
+def gaps_line(gaps):
+    g = gappy(gaps)
+    if not len(g):
+        return "Gaps in the cane: none big enough to see this month."
+    return ("Gaps in the cane: " + "; ".join(
+        f"field {r.field_id} ({r.gap_ha:.1f} ha, {r.gap_share:.0%}"
+        + (", radar agrees" if pd.notna(r.radar_gap_db) and r.radar_gap_db <= -2 else "") + ")"
+        for r in g.itertuples()) + ". Dead stools, grazing, a wet or dry spot or a partial cut.")
+
+
+def summary_text(alerts, tracker, health, gaps, made):
     a = alerts[~alerts.kind.isin(SKIP)]
     new = a[a.change == "new"]
     grow = a[a.change == "growing"]
@@ -61,12 +75,14 @@ def summary_text(alerts, tracker, health, made):
         h = health[health.check.fillna("") != ""]
         if len(h):
             lines.append("Fields to look at: " + "; ".join(f"field {r.field_id} ({r.check})" for r in h.itertuples()) + ".")
+    if gaps is not None:
+        lines.append(gaps_line(gaps))
     lines += ["", "None of this has been checked on the ground. Open the dashboard's Alerts page for the map "
                   "and to log what scouts find."]
     return "\n".join(lines)
 
 
-def draw(alerts, tracker, health, gj, made, out):
+def draw(alerts, tracker, health, gaps, gj, made, out):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -87,7 +103,7 @@ def draw(alerts, tracker, health, gj, made, out):
              ("Growing", "–" if first else int((a.change == "growing").sum())),
              ("Fields cut this season", f"{len(cut)} ({cut.area_ha.sum():.0f} ha)" if len(cut) else "–"),
              ("Cut in last 5 weeks", len(recent)),
-             ("Not regrowing", len(regrow))]
+             ("Not regrowing / gappy", f"{len(regrow)} / {len(gappy(gaps))}")]
     for i, (k, v) in enumerate(tiles):
         x, y = 0.06 + (i % 3) * 0.3, 0.885 - (i // 3) * 0.055
         fig.text(x, y, str(v), fontsize=15, weight="bold")
@@ -130,6 +146,8 @@ def draw(alerts, tracker, health, gj, made, out):
     behind = health[health.check == "falling behind"] if health is not None else pd.DataFrame()
     txt.append("Standing fields falling behind: " + (", ".join(f"field {f}" for f in behind.field_id) if len(behind)
                                                     else "none this month") + ".")
+    if gaps is not None:
+        txt.append(gaps_line(gaps))
     fig.text(0.06, 0.14, "\n".join(textwrap.fill(t, 120) for t in txt), fontsize=7.5, va="top")
     fig.text(0.06, 0.035, "Sources: Copernicus Sentinel-2 (ESA) via Google Earth Engine; NISAR L-band (NASA/ISRO) via "
              "the Alaska Satellite Facility. Each spot is a reason to look, not proof of wrongdoing.",
@@ -144,12 +162,13 @@ def main(made=None):
     if alerts is None:
         raise SystemExit("no alerts file: run build_alerts.py first")
     tracker, health = read("mahonda_harvest_tracker.csv"), read("mahonda_crop_health.csv")
+    gaps = read("mahonda_regrowth_gaps.csv")
     gj = json.loads((DASHBOARD_DIR / "mahonda_blocks_fields.geojson").read_text())
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     pdf = OUT_DIR / f"mahonda_report_{made}.pdf"
-    draw(alerts, tracker, health, gj, made, pdf)
+    draw(alerts, tracker, health, gaps, gj, made, pdf)
     txt = OUT_DIR / f"mahonda_report_{made}.txt"
-    txt.write_text(summary_text(alerts, tracker, health, made))
+    txt.write_text(summary_text(alerts, tracker, health, gaps, made))
     print("written", pdf, "and", txt.name)
     print(txt.read_text())
     return pdf, txt

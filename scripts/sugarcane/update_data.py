@@ -13,7 +13,7 @@ Steps
   6. build_fields_for_pilot_page.py  the files app.py reads
   7. threat watch (skip with --skip-alerts): bare_ground_patches.py (Sentinel-2 since 2019),
      radar_check_patches.py, scan_field_spots.py, field_edges.py, fire_scars.py,
-     harvest_and_health.py, then build_alerts.py, which compares the alerts with the previous
+     harvest_and_health.py, regrowth_gaps.py, then build_alerts.py, which compares the alerts with the previous
      run (new / growing / same) for the Alerts page
   8. reports (with --reports): evidence_pack.py and monthly_report.py write PDFs to
      data/processed/evidence/ and reports/, and send_report_email.py emails them if email is set up
@@ -43,6 +43,7 @@ import harvest_and_health
 import monthly_report
 import send_report_email
 import radar_check_patches
+import regrowth_gaps
 import s2_field_ndvi
 from common import COMPARISON_CSV, ROOT
 from sugarcane_rules import STATUSES, field_status
@@ -89,6 +90,7 @@ def threat_watch():
     field_edges.main()
     fire_scars.main()
     harvest_and_health.main()
+    regrowth_gaps.main()
     build_alerts.main()
 
 

@@ -10,6 +10,8 @@ data/processed/dashboard/*
 !data/processed/dashboard/mahonda_bare_patches.geojson
 !data/processed/dashboard/mahonda_harvest_tracker.csv
 !data/processed/dashboard/mahonda_crop_health.csv
+!data/processed/dashboard/mahonda_regrowth_gaps.csv
+!data/processed/dashboard/mahonda_regrowth_gaps.geojson
 !data/processed/dashboard/mahonda_fire_scars.geojson
 !data/processed/dashboard/mahonda_fire_scars.csv
 *.tif

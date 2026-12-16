@@ -29,6 +29,7 @@ KIND_STYLE = {
     "Fire scar": ("#b91c1c", "🔥"),
     "Slow regrowth": ("#22d3ee", "🐄"),
     "Falling behind": ("#84cc16", "🩺"),
+    "Gaps in cane": ("#fde047", "🕳️"),
     "Weak field edge": ("#0ea5e9", "〰️"),
     "Radar-only clearing": ("#94a3b8", "📡"),
     "New building": ("#64748b", "🏠"),
@@ -38,6 +39,7 @@ CONF_RADIUS = {"high": 9, "medium": 7, "low": 5, "info": 5}
 FINDINGS = [
     "Sand digging / pit confirmed",
     "Cattle grazing damage",
+    "Gaps / dead cane in the field",
     "Cane cut, not on the harvest plan (theft?)",
     "Planned harvest",
     "New building / construction",
@@ -224,6 +226,10 @@ with st.expander("How these alerts are made"):
   are replanting and a failed ratoon.
 - **Falling behind:** a standing field that is clearly less green than the estate's other standing
   fields. It could be drought, pests, waterlogging or weeds.
+- **Gaps in cane:** bare patches that cover at least 8% of a field (and 0.25 ha) while the rest
+  of it is green, in standing cane or at least 8 weeks after a cut. High priority when the radar
+  also sees less cane in the patch. Dead stools in an old ratoon, grazing, a wet or dry spot or a
+  partial cut are possible causes. Patches smaller than about 20 m across can't be seen.
 - **Change** compares each alert with the previous monthly run. Scout findings are saved on the
   computer running this app and are not shared yet.
 """)
