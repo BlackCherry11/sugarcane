@@ -9,8 +9,8 @@ pits next to it, and the pit cluster to the south-west (around -5.990, 39.215). 
 square of SITE_M metres.
 
 Method
-  1. Sentinel-2 L2A, one median per calendar month of the clear pixels (scene classification and
-     s2cloudless, as in fire_scars.py), on a 10 m UTM grid. Computed on Earth Engine, read with
+  1. Sentinel-2 L2A, one median per calendar month of the clear pixels (Cloud Score+, which unlike
+     the scene classification does not mistake bright sand for cloud), on a 10 m UTM grid. Computed on Earth Engine, read with
      computePixels and kept in data/processed/timeline_cache/ so later runs only read new months.
   2. A pixel is "open ground" in a month when NDVI < 0.3 (bare sand or soil, at most a little grass) or MNDWI > 0.1
      (open water: dug pits fill with water).
@@ -41,7 +41,7 @@ SITE_M = 2000             # width of each site's square, metres
 PX_M = 10
 BARE_NDVI = 300           # NDVI x1000 below this: bare or nearly (sand with a little grass)
 WATER_MNDWI = 100         # MNDWI x1000 above this: open water
-CLOUD_PROB = 40
+CLEAR_SCORE = 0.6         # Cloud Score+ cs_cdf at or above this: clear
 NOW_MONTHS = 12           # "today's" outline: the last twelve months
 BASE_MONTHS = 6           # background image of the growth map: the last six months
 NOW_SHARE = 0.70
@@ -62,7 +62,7 @@ SITES = {
                (-5.9796, 39.2136)]),
 }
 OUT_DIR = DASHBOARD_DIR / "timeline"
-CACHE = PROCESSED / "timeline_cache"
+CACHE = PROCESSED / "timeline_cache" / "csplus"   # new folder when the cloud mask changes
 OUT_CSV = OUT_DIR / "pit_timeline.csv"
 OUT_PDF = OUT_DIR / "mahonda_pit_timeline.pdf"
 BANDS = ["B4", "B3", "B2", "ndvi", "mndwi"]
@@ -95,26 +95,20 @@ def to_px(grid, lat, lon):
 
 
 def s2_clear(region):
+    """Sentinel-2 with clouds and shadows removed by Cloud Score+. The scene classification and
+    s2cloudless both mark the bright sand of the pits as cloud, which hides exactly what we measure."""
     import ee
 
-    s2 = ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(region)
-    prob = ee.ImageCollection("COPERNICUS/S2_CLOUD_PROBABILITY").filterBounds(region)
-    joined = ee.Join.saveFirst("prob").apply(s2, prob, ee.Filter.equals(leftField="system:index",
-                                                                        rightField="system:index"))
+    csp = ee.ImageCollection("GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED")
 
     def prep(img):
-        img = ee.Image(img)
-        scl = img.select("SCL")
-        cloudy = scl.eq(3).Or(scl.eq(8)).Or(scl.eq(9)).Or(scl.eq(10))
-        p = ee.Image(ee.Algorithms.If(img.get("prob"), ee.Image(img.get("prob")).select("probability"),
-                                      ee.Image.constant(0)))
-        cloudy = cloudy.Or(p.gt(CLOUD_PROB))
-        clear = cloudy.focalMax(30, "circle", "meters").Not().And(scl.neq(1))
+        clear = img.select("cs_cdf").gte(CLEAR_SCORE)
         nd = img.normalizedDifference(["B8", "B4"]).multiply(1000).rename("ndvi")
         mw = img.normalizedDifference(["B3", "B11"]).multiply(1000).rename("mndwi")
         return img.select(["B4", "B3", "B2"]).toFloat().addBands(nd).addBands(mw).updateMask(clear)
 
-    return ee.ImageCollection(joined.map(prep))
+    return (ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").filterBounds(region)
+            .linkCollection(csp, ["cs_cdf"]).map(prep))
 
 
 def fetch_months(key, site, ms, refetch=False):
@@ -270,6 +264,8 @@ def growth_figure(site, stack, ms, outline, since, table, made):
     recent = [i for i in range(len(ms) - BASE_MONTHS, len(ms))]
     base = np.where(stack[recent, :3] == NODATA, np.nan, stack[recent, :3].astype(float))
     base = np.nanmedian(base, 0)
+    whole = np.where(stack[:, :3] == NODATA, np.nan, stack[:, :3].astype(float))
+    base = np.where(np.isnan(base), np.nanmedian(whole, 0), base)   # cloudy all six months: whole record
     base_rgb = rgb(np.concatenate([np.nan_to_num(base, nan=0), stack[-1, 3:4] * 0], 0).astype(np.int16))
     years, col = year_colours(ms)
     yr = np.array([int(m[:4]) for m in ms])
