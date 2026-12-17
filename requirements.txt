@@ -1,7 +1,9 @@
-streamlit>=1.35.0
-pandas>=2.0.0
-numpy>=1.26.0
-plotly>=5.18.0
-folium>=0.16.0
-streamlit-folium>=0.20.0
-branca>=0.7.0
+# Packages for the Streamlit dashboard (app.py + pages/).
+# Versions tested together on Python 3.13; Streamlit Community Cloud installs these.
+streamlit==1.68.0
+pandas==3.1.2
+numpy==2.5.5
+plotly==7.2.0
+folium==1.0.0
+streamlit-folium==0.28.1
+branca==0.8.2

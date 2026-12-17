@@ -178,6 +178,8 @@ with col_info:
             finding = st.selectbox("Finding", FINDINGS)
             notes = st.text_input("Notes", placeholder="e.g. lorry loading sand, pit about 3 m deep, fresh tracks")
             scout = st.text_input("Your name (optional)")
+            st.caption("On the online version, saved findings are kept only until the app restarts. "
+                       "Download them at the bottom of the page after each visit.")
             if st.form_submit_button("Save", width="stretch"):
                 row = pd.DataFrame([{"timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
                                      "alert_id": st.session_state.alert, "kind": a.kind, "lat": a.lat, "lon": a.lon,

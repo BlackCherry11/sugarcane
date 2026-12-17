@@ -606,6 +606,8 @@ with col_info:
         )
         scout_notes = st.text_input("Notes from the field", placeholder="e.g. Eastern section harvested; rest still standing")
         submit_log = st.form_submit_button("Save Inspection Note", width="stretch")
+        st.caption("On the online version, saved notes are kept only until the app restarts. "
+                   "Download them (button below) after each field visit.")
 
         if submit_log:
             new_log = pd.DataFrame([{

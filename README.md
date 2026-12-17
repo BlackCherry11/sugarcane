@@ -13,6 +13,15 @@ conda activate hsi
 
 For an exact reproducible snapshot instead, use `environment.lock.dev.yml`. For lightweight web deployment (e.g. Streamlit Cloud), `requirements.txt` is used.
 
+## Online dashboard
+
+The Mahonda dashboard (`app.py`, with the Alerts and Harvest tracker pages in `pages/`)
+runs on Streamlit Community Cloud straight from the `main` branch. It needs no secrets:
+it reads the files in `data/processed/dashboard/`, which the monthly watch workflow
+updates, and the online app redeploys by itself after each push to `main`.
+
+To run it locally: `pip install -r requirements.txt` then `streamlit run app.py`.
+
 ## Project Structure
 
 data/
