@@ -14,6 +14,7 @@ data/processed/dashboard/*
 !data/processed/dashboard/mahonda_regrowth_gaps.geojson
 !data/processed/dashboard/mahonda_fire_scars.geojson
 !data/processed/dashboard/mahonda_fire_scars.csv
+!data/processed/dashboard/timeline/
 *.tif
 __pycache__/
 .ipynb_checkpoints/

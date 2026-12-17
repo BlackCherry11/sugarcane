@@ -15,7 +15,7 @@ Steps
      radar_check_patches.py, scan_field_spots.py, field_edges.py, fire_scars.py,
      harvest_and_health.py, regrowth_gaps.py, then build_alerts.py, which compares the alerts with the previous
      run (new / growing / same) for the Alerts page
-  8. reports (with --reports): evidence_pack.py and monthly_report.py write PDFs to
+  8. reports (with --reports): pit_timeline.py (monthly growth of the biggest pits since 2019), evidence_pack.py and monthly_report.py write PDFs to
      data/processed/evidence/ and reports/, and send_report_email.py emails them if email is set up
 It ends by listing the fields whose status changed. Nothing is committed or pushed: look at the
 dashboard locally first (streamlit run app.py), then commit data/processed/dashboard/ and
@@ -41,6 +41,7 @@ import fields_nisar_series
 import fire_scars
 import harvest_and_health
 import monthly_report
+import pit_timeline
 import send_report_email
 import radar_check_patches
 import regrowth_gaps
@@ -96,6 +97,7 @@ def threat_watch():
 
 def reports():
     print("\n== 8. reports")
+    pit_timeline.main()
     evidence_pack.main()
     monthly_report.main()
     send_report_email.main()

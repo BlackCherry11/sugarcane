@@ -58,6 +58,7 @@ jobs:
             data/processed/nisar_mahonda
             data/processed/s2_field_ndvi.csv
             data/processed/fields_nisar_series.csv
+            data/processed/timeline_cache
           key: mahonda-data-${{ github.run_id }}
           restore-keys: mahonda-data-
 

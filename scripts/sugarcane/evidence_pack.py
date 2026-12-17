@@ -10,6 +10,8 @@ For each site, one A4 page:
   - the site's greenness (median NDVI) for every quarter since 2019, from the same photos;
   - the NISAR radar (HV, both passes) at the site since June 2026, if the radar tiles are on disk;
   - coordinates, size, dates, the reasons it was flagged, and the data sources.
+After the sites, one page per pit from the growth timeline (pit_timeline.py), if it has been run:
+where each pit opened in each year since 2019 and how its area grew month by month.
 The first page lists the sites. Everything comes from free public satellite data. None of it has
 been checked on the ground, which the pack says plainly so it is not mistaken for proof.
 
@@ -185,6 +187,26 @@ def page(pdf, r, imgs, nd, hv, geom, centre, width, made):
     plt.close(fig)
 
 
+def timeline_pages(pdf):
+    """The growth pages written by pit_timeline.py, one landscape page per pit."""
+    import matplotlib.pyplot as plt
+
+    from pit_timeline import OUT_DIR, SITES
+    n = 0
+    for key in SITES:
+        f = OUT_DIR / f"{key}_growth.png"
+        if not f.exists():
+            continue
+        fig = plt.figure(figsize=(11.69, 8.27))
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.imshow(plt.imread(f))
+        ax.axis("off")
+        pdf.savefig(fig)
+        plt.close(fig)
+        n += 1
+    return n
+
+
 def cover(pdf, sites, made):
     import matplotlib.pyplot as plt
 
@@ -196,7 +218,8 @@ def cover(pdf, sites, made):
         lines.append(f"{r.alert_id:<7} {r.kind:<26} {r.area_ha:>8.2f}  {r.seen_since:<14} {r.lat:.5f}, {r.lon:.5f}")
     fig.text(0.06, 0.88, "\n".join(lines), family="monospace", fontsize=8.5, va="top")
     fig.text(0.06, 0.12, "Each following page shows one site: a true-colour image per year, the area's greenness "
-             "since 2019 and, where available, radar since June 2026.\nNone of these sites has been checked on the "
+             "since 2019 and, where available, radar since June 2026.\nThe last pages show how the biggest pits "
+             "grew month by month since 2019.\nNone of these sites has been checked on the "
              "ground. Treat them as places to inspect, not as proof of illegal activity.", fontsize=8.5, va="top")
     pdf.savefig(fig)
     plt.close(fig)
@@ -228,6 +251,7 @@ def main(ids=None, n=6):
             hv = radar_series(geom)
             page(pdf, r, imgs, nd, hv, geom, centre, width, made)
             print(f"{r.alert_id} {r.kind} {r.area_ha} ha", flush=True)
+        print(f"{timeline_pages(pdf)} pit growth page(s)")
     print("written", out)
     return out
 

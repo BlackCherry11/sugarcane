@@ -193,6 +193,40 @@ with col_info:
             st.caption("Earlier visits to this spot:")
             st.dataframe(mine[["timestamp", "finding", "notes", "scout"]], width="stretch", hide_index=True)
 
+# ---------------------------------------------------------------- Pit growth timeline
+TIMELINE = f"{D}/timeline"
+TIMELINE_SITES = {"north_pit": "Main pit, north-west of the estate",
+                  "south_cluster": "Pit cluster, south-west of the estate"}
+if os.path.exists(f"{TIMELINE}/pit_timeline.csv"):
+    st.subheader("⛏️ How the biggest pits grew since 2019")
+    tl = pd.read_csv(f"{TIMELINE}/pit_timeline.csv")
+    key = st.radio("Site", list(TIMELINE_SITES), format_func=TIMELINE_SITES.get, horizontal=True)
+    t = tl[tl.site == key]
+    first, last = t.opened_ha.iloc[0], t.opened_ha.iloc[-1]
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Open ground now", f"{last:.1f} ha")
+    m2.metric("Already open in Jan 2019", f"{first:.1f} ha")
+    m3.metric("Opened since 2019", f"{last - first:.1f} ha")
+    c1, c2 = st.columns([1, 1.4])
+    gif = f"{TIMELINE}/{key}_timeline.gif"
+    if os.path.exists(gif):
+        c1.image(gif, caption="One frame per clear month (Sentinel-2, 2 km across, north up). Red: the pit today.")
+    chart = t.assign(month=pd.PeriodIndex(t.month, freq="M").to_timestamp()).set_index("month")
+    c2.line_chart(chart.rename(columns={"opened_ha": "opened for good (ha)",
+                                        "open_ha_seen": "open in that month's photos (ha)"})[
+        ["opened for good (ha)", "open in that month's photos (ha)"]], height=320)
+    c2.caption("A pixel counts as opened for good from the month after which it stayed bare or under water "
+               "in at least 85% of its clear photos. Cloudy months have no grey value. Not checked on the ground.")
+    png = f"{TIMELINE}/{key}_growth.png"
+    if os.path.exists(png):
+        with st.expander("Map: the year each part of the pit opened"):
+            st.image(png)
+    pdf = f"{TIMELINE}/mahonda_pit_timeline.pdf"
+    if os.path.exists(pdf):
+        with open(pdf, "rb") as f:
+            st.download_button("📥 Download the pit growth timeline (PDF)", f.read(), "mahonda_pit_timeline.pdf",
+                               "application/pdf")
+
 # ---------------------------------------------------------------- List + downloads
 st.subheader(f"📋 Check list ({len(view)} spots)")
 table = view.assign(checked=view.alert_id.isin(checked))[
