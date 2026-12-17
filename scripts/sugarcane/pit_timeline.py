@@ -12,11 +12,11 @@ Method
   1. Sentinel-2 L2A, one median per calendar month of the clear pixels (scene classification and
      s2cloudless, as in fire_scars.py), on a 10 m UTM grid. Computed on Earth Engine, read with
      computePixels and kept in data/processed/timeline_cache/ so later runs only read new months.
-  2. A pixel is "open ground" in a month when NDVI < 0.25 (bare sand or soil) or MNDWI > 0.1
+  2. A pixel is "open ground" in a month when NDVI < 0.3 (bare sand or soil, at most a little grass) or MNDWI > 0.1
      (open water: dug pits fill with water).
-  3. The pit outline is today's open ground (open in at least 75% of the clear months of the last
-     six) that is connected to the flagged pit spots, after a 1-pixel opening that cuts thin roads.
-  4. "Open since" per pixel: the first month after which it stayed open in at least 85% of its
+  3. The pit outline is today's open ground (open in at least 70% of the clear months of the last
+     twelve; a harvested cane field grows back within a few months) that is connected to the flagged pit spots, after a 1-pixel opening that cuts thin roads.
+  4. "Open since" per pixel: the first month after which it stayed open in at least 80% of its
      clear months up to now. Pixels already open in early 2019 count from January 2019.
   5. Two area curves: the area that had opened for good by each month (cumulative, does not depend
      on clouds) and the open area seen in that month (only months where 70% of the outline was clear).
@@ -39,12 +39,13 @@ from common import DASHBOARD_DIR, PROCESSED, UTM_EPSG
 START = "2019-01"         # Sentinel-2 L2A over Zanzibar starts around December 2018
 SITE_M = 2000             # width of each site's square, metres
 PX_M = 10
-BARE_NDVI = 250           # NDVI x1000 below this: bare
+BARE_NDVI = 300           # NDVI x1000 below this: bare or nearly (sand with a little grass)
 WATER_MNDWI = 100         # MNDWI x1000 above this: open water
 CLOUD_PROB = 40
-NOW_MONTHS = 6            # "today's" outline: the last six months
-NOW_SHARE = 0.75
-STAY_SHARE = 0.85
+NOW_MONTHS = 12           # "today's" outline: the last twelve months
+BASE_MONTHS = 6           # background image of the growth map: the last six months
+NOW_SHARE = 0.70
+STAY_SHARE = 0.80
 FRAME_CLEAR = 0.85        # GIF frame only when this share of the square is clear
 AREA_CLEAR = 0.70         # monthly "seen" area only when this share of the outline is clear
 SEED_M = 40
@@ -194,7 +195,7 @@ def analyse(stack, ms, grid, seeds):
 
 def seed_check(stack, ms, grid, seeds, outline):
     """Print what the last six months look like at each flagged spot, to see why one was left out."""
-    rec = stack[len(ms) - NOW_MONTHS:]
+    rec = stack[len(ms) - BASE_MONTHS:]
     for la, lo in seeds:
         px, py = (int(v) for v in to_px(grid, la, lo))
         win = rec[:, :, py - 2:py + 3, px - 2:px + 3]
@@ -221,12 +222,12 @@ def edge(mask):
 def make_gif(key, site, stack, ms, outline, table, path):
     from PIL import Image, ImageDraw, ImageFont
 
-    scale = 3
+    scale = 2
     try:
-        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 20)
-        small = ImageFont.truetype("DejaVuSans.ttf", 13)
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 17)
+        small = ImageFont.truetype("DejaVuSans.ttf", 11)
     except OSError:
-        font, small = ImageFont.load_default(20), ImageFont.load_default(13)
+        font, small = ImageFont.load_default(17), ImageFont.load_default(11)
     border = np.kron(edge(outline), np.ones((scale, scale), bool))
     frames, used = [], []
     for i, m in enumerate(ms):
@@ -237,14 +238,14 @@ def make_gif(key, site, stack, ms, outline, table, path):
         img = Image.fromarray(im)
         d = ImageDraw.Draw(img)
         label = pd.Period(m, "M").strftime("%B %Y")
-        d.rectangle([0, 0, img.width, 34], fill=(0, 0, 0))
-        d.text((10, 6), label, font=font, fill=(255, 255, 255))
-        d.text((img.width - 10, 9), f"opened so far: {table.opened_ha[i]:.1f} ha", font=small,
+        d.rectangle([0, 0, img.width, 28], fill=(0, 0, 0))
+        d.text((8, 4), label, font=font, fill=(255, 255, 255))
+        d.text((img.width - 8, 8), f"opened so far: {table.opened_ha[i]:.1f} ha", font=small,
                fill=(255, 200, 200), anchor="ra")
-        d.rectangle([0, img.height - 22, img.width, img.height], fill=(0, 0, 0))
-        d.text((8, img.height - 18), f"{site['name']} · Sentinel-2 · {SITE_M / 1000:g} km across, north up",
+        d.rectangle([0, img.height - 18, img.width, img.height], fill=(0, 0, 0))
+        d.text((6, img.height - 15), f"{site['name']} · Sentinel-2 · {SITE_M / 1000:g} km across, north up",
                font=small, fill=(220, 220, 220))
-        frames.append(img.convert("P", palette=Image.ADAPTIVE, colors=128))
+        frames.append(img.convert("P", palette=Image.ADAPTIVE, colors=96))
         used.append(m)
     if frames:
         durations = [450] * len(frames)
@@ -266,7 +267,7 @@ def growth_figure(site, stack, ms, outline, since, table, made):
     import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
 
-    recent = [i for i in range(len(ms) - NOW_MONTHS, len(ms))]
+    recent = [i for i in range(len(ms) - BASE_MONTHS, len(ms))]
     base = np.where(stack[recent, :3] == NODATA, np.nan, stack[recent, :3].astype(float))
     base = np.nanmedian(base, 0)
     base_rgb = rgb(np.concatenate([np.nan_to_num(base, nan=0), stack[-1, 3:4] * 0], 0).astype(np.int16))
@@ -288,7 +289,7 @@ def growth_figure(site, stack, ms, outline, since, table, made):
     ax.imshow(over)
     ax.set_xticks([]), ax.set_yticks([])
     ax.set_title(f"Colour: the year each part of the pit opened for good (background: Sentinel-2, last "
-                 f"{NOW_MONTHS} months, {SITE_M / 1000:g} km across, north up)", fontsize=7.5)
+                 f"{BASE_MONTHS} months, {SITE_M / 1000:g} km across, north up)", fontsize=7.5)
     ax.legend(handles=[Patch(color=col[y], label=("2019 or before" if y == years[0] else str(y))) for y in years],
               loc="lower left", fontsize=7, framealpha=0.85)
     ax2 = fig.add_axes([0.53, 0.5, 0.43, 0.36])
@@ -307,7 +308,7 @@ def growth_figure(site, stack, ms, outline, since, table, made):
     ax3.set_title("Newly opened each year", fontsize=9.5)
     fig.text(0.53, 0.2, (
         "How to read this: a pixel counts as opened for good from the first month after which it stayed bare\n"
-        "or under water in at least 85% of its cloud-free photos. Months with too much cloud are left out of the\n"
+        "or under water in at least 80% of its cloud-free photos. Months with too much cloud are left out of the\n"
         "grey dots but not of the red line. 10 m pixels: edges are uncertain by about one pixel (10 m).\n"
         "A sand pit, a building site and a widened road can look alike at this resolution. Not checked on the\n"
         "ground. Contains modified Copernicus Sentinel-2 data (ESA), via Google Earth Engine.\n"

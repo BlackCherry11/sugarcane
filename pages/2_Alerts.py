@@ -216,7 +216,7 @@ if os.path.exists(f"{TIMELINE}/pit_timeline.csv"):
                                         "open_ha_seen": "open in that month's photos (ha)"})[
         ["opened for good (ha)", "open in that month's photos (ha)"]], height=320)
     c2.caption("A pixel counts as opened for good from the month after which it stayed bare or under water "
-               "in at least 85% of its clear photos. Cloudy months have no grey value. Not checked on the ground.")
+               "in at least 80% of its clear photos. Cloudy months have no grey value. Not checked on the ground.")
     png = f"{TIMELINE}/{key}_growth.png"
     if os.path.exists(png):
         with st.expander("Map: the year each part of the pit opened"):
