@@ -284,9 +284,9 @@ def growth_figure(site, stack, ms, outline, since, table, made):
     ax = fig.add_axes([0.04, 0.1, 0.42, 0.76])
     ax.imshow(over)
     ax.set_xticks([]), ax.set_yticks([])
-    ax.set_title(f"Colour: the year each part of the pit opened for good (background: Sentinel-2, last "
-                 f"{BASE_MONTHS} months, {SITE_M / 1000:g} km across, north up)", fontsize=7.5)
-    ax.legend(handles=[Patch(color=col[y], label=("2019 or before" if y == years[0] else str(y))) for y in years],
+    ax.set_title(f"Colour: the year each part opened for good\nBackground: Sentinel-2, last {BASE_MONTHS} months, "
+                 f"{SITE_M / 1000:g} km across, north up", fontsize=8)
+    ax.legend(handles=[Patch(color=col[y], label=str(y)) for y in years],
               loc="lower left", fontsize=7, framealpha=0.85)
     ax2 = fig.add_axes([0.53, 0.5, 0.43, 0.36])
     x = pd.PeriodIndex(table.month, freq="M").to_timestamp() + pd.Timedelta(days=14)
