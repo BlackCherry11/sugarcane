@@ -192,6 +192,19 @@ def analyse(stack, ms, grid, seeds):
     return outline, since, pd.DataFrame(rows)
 
 
+def seed_check(stack, ms, grid, seeds, outline):
+    """Print what the last six months look like at each flagged spot, to see why one was left out."""
+    rec = stack[len(ms) - NOW_MONTHS:]
+    for la, lo in seeds:
+        px, py = (int(v) for v in to_px(grid, la, lo))
+        win = rec[:, :, py - 2:py + 3, px - 2:px + 3]
+        nd = np.where(win[:, 3] == NODATA, np.nan, win[:, 3] / 1000)
+        mw = np.where(win[:, 4] == NODATA, np.nan, win[:, 4] / 1000)
+        print(f"  spot {la:.5f},{lo:.5f}: in outline {bool(outline[py, px])}, NDVI by month "
+              + " ".join(f"{v:.2f}" for v in np.nanmedian(nd.reshape(len(rec), -1), 1))
+              + " | MNDWI " + " ".join(f"{v:.2f}" for v in np.nanmedian(mw.reshape(len(rec), -1), 1)), flush=True)
+
+
 def rgb(arr):
     """uint8 true colour from the int16 B4, B3, B2 bands (same stretch as the evidence pack)."""
     x = np.clip(arr[:3].astype(np.float32) / 2200, 0, 1) ** (1 / 1.2)
@@ -370,6 +383,7 @@ def main(refetch=False, end=None):
         stack = np.stack([arrs[m] for m in ms])
         grid = site_grid(site)
         outline, since, t = analyse(stack, ms, grid, site["seeds"])
+        seed_check(stack, ms, grid, site["seeds"], outline)
         used = make_gif(key, site, stack, ms, outline, t, OUT_DIR / f"{key}_timeline.gif")
         g = growth_figure(site, stack, ms, outline, since, t, made)
         g.savefig(OUT_DIR / f"{key}_growth.png", dpi=110)
