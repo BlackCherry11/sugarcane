@@ -19,6 +19,10 @@ on:
         description: "Only plan the orders (uses no quota)"
         type: boolean
         default: false
+      reprocess:
+        description: "Only process earlier orders again (uses no quota)"
+        type: boolean
+        default: false
       max_scenes:
         description: "Most scenes to order in this run (100 km2 of quota each)"
         type: string
@@ -66,7 +70,8 @@ jobs:
           PLANET_MAX_SCENES: ${{ inputs.max_scenes }}
           # a push only plans (no quota); the Monday run and manual runs order
           DRY_RUN: ${{ (github.event_name == 'push' || inputs.dry_run) && '--dry-run' || '' }}
-        run: python scripts/sugarcane/planet_pits.py $DRY_RUN
+          REPROCESS: ${{ inputs.reprocess && '--reprocess' || '' }}
+        run: python scripts/sugarcane/planet_pits.py $DRY_RUN $REPROCESS
 
       - name: Commit the results
         if: steps.key.outputs.ok == 'true' && github.event_name != 'push' && !inputs.dry_run

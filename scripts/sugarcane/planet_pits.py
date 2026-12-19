@@ -356,7 +356,9 @@ def pit_mask(open_, site):
     from scipy import ndimage
 
     n = open_.shape[0]
-    o = ndimage.binary_opening(open_, np.ones((3, 3)))
+    # close gaps of a few pixels (grass tufts, spoil heaps) first, then cut thin tracks
+    o = ndimage.binary_closing(open_, np.ones((3, 3)), iterations=2)
+    o = ndimage.binary_opening(o, np.ones((3, 3))) & ~edge_frame(n)
     lab, _ = ndimage.label(o, np.ones((3, 3)))
     yy, xx = np.mgrid[:n, :n]
     seed = np.zeros_like(o)
@@ -364,7 +366,23 @@ def pit_mask(open_, site):
         px, py = pixel_of(site, la, lo)
         seed |= (xx + 0.5 - px) ** 2 + (yy + 0.5 - py) ** 2 <= (SEED_M / PX_M) ** 2
     keep = np.setdiff1d(np.unique(lab[seed & o]), [0])
-    return np.isin(lab, keep)
+    return np.isin(lab, keep) & open_
+
+
+def edge_frame(n, w=1):
+    f = np.zeros((n, n), bool)
+    f[:w], f[-w:], f[:, :w], f[:, -w:] = True, True, True, True
+    return f
+
+
+def q8(v):
+    """-1..1 index as uint8 (0..254), 255 = no data."""
+    return np.clip(np.round((v + 1) * 127), 0, 254).astype(np.uint8)
+
+
+def open_ground(clear, ndvi_q, ndwi_q):
+    ndvi, ndwi = ndvi_q / 127.0 - 1, ndwi_q / 127.0 - 1
+    return clear & ((ndvi < BARE_NDVI) | (ndwi > WATER_NDWI))
 
 
 def rgb_view(sr):
@@ -400,8 +418,11 @@ def process(item, paths):
         open_ = valid & ((ndvi < BARE_NDVI) | (ndwi > WATER_NDWI))
         (STORE / "masks" / key).mkdir(parents=True, exist_ok=True)
         (STORE / "views" / key).mkdir(parents=True, exist_ok=True)
+        # indices kept (rounded to 1/127) so the thresholds can be changed without ordering again
         np.savez_compressed(STORE / "masks" / key / f"{day}_{item['item_id']}.npz",
-                            clear=np.packbits(valid), open=np.packbits(open_), n=valid.shape[0])
+                            clear=np.packbits(valid), open=np.packbits(open_), n=valid.shape[0],
+                            ndvi=np.where(valid, q8(ndvi), 255).astype(np.uint8),
+                            ndwi=np.where(valid, q8(ndwi), 255).astype(np.uint8))
         img = Image.fromarray(rgb_view(sr))
         label(img, f"{day}  PlanetScope 3 m   {CREDIT.format(year=day[:4])}")
         img.save(STORE / "views" / key / f"{day}_{item['item_id']}.jpg", quality=82)
@@ -413,7 +434,10 @@ def load_masks(key):
         z = np.load(f)
         n = int(z["n"])
         clear = np.unpackbits(z["clear"])[: n * n].reshape(n, n).astype(bool)
-        open_ = np.unpackbits(z["open"])[: n * n].reshape(n, n).astype(bool)
+        if "ndvi" in z:
+            open_ = open_ground(clear, z["ndvi"], z["ndwi"])
+        else:   # scenes saved before the indices were kept
+            open_ = np.unpackbits(z["open"])[: n * n].reshape(n, n).astype(bool)
         day, item = f.stem.split("_", 1)
         rows.append(dict(date=day, item_id=item, clear=clear, open=open_, view=STORE / "views" / key / f"{f.stem}.jpg"))
     return rows
@@ -507,13 +531,40 @@ def rebuild():
           f"{NEW_CSV.name} ({len(new_rows)} patches)", flush=True)
 
 
+def reprocess():
+    """Process the scenes of earlier orders again, from Planet's download links (no quota used).
+    Planet keeps delivered orders for a limited time; scenes it no longer has keep their old masks."""
+    s = session()
+    ledger = read_ledger()
+    done = ledger[ledger.status == "processed"]
+    for oid, grp in done.groupby("order_id"):
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                got = download(s, oid, Path(tmp))
+            except Exception as e:  # noqa: BLE001
+                print(f"  order {oid}: download failed: {e}", flush=True)
+                continue
+            for r in grp.itertuples():
+                files = got.get(r.item_id, {})
+                if "sr" in files and "udm" in files:
+                    process(dict(item_id=r.item_id, acquired=r.acquired), files)
+                    print(f"  {r.item_id}: processed again", flush=True)
+                else:
+                    print(f"  {r.item_id}: no longer downloadable, old masks kept", flush=True)
+    rebuild()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="plan the orders, order nothing")
     ap.add_argument("--rebuild", action="store_true", help="only redraw the outputs from saved masks")
+    ap.add_argument("--reprocess", action="store_true",
+                    help="download the scenes of earlier orders again (no quota) and process them again")
     args = ap.parse_args()
     if args.rebuild:
         return rebuild()
+    if args.reprocess:
+        return reprocess()
 
     today = datetime.now(timezone.utc).date()
     s = session()
