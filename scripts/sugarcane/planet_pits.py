@@ -27,15 +27,16 @@ What it orders (one scene per slot, newest slots first, until the month's budget
 Method per scene and site (2 km squares, the same as pit_timeline.py, on a 3 m UTM grid):
   * surface reflectance harmonised to Sentinel-2, Planet's cloud mask (udm2) for clear pixels,
   * open ground: NDVI < 0.3 (bare sand or soil) or NDWI > 0.1 (water in a dug pit),
-  * the pit: open ground connected to the flagged pit spots, after a 1-pixel opening,
-  * new ground: open in this scene, not open in the previous clear scene (clear in both), in patches
-    of at least NEW_MIN_HA. Patches touching the pit are pit growth; patches inside the estate
-    fields are most likely a harvest.
+  * the pit: ground open in at least half of the last 3 usable images (a single image under-reads
+    it after rain, when grass greens the pit floor), connected to the flagged pit spots, after
+    closing small gaps and cutting thin tracks. pit_ha_image is the same from that image alone,
+  * pit growth: parts of the pit that were not in it at the previous image, in patches of at least
+    NEW_MIN_HA. Images too cloudy over a site, or with faulty colours, are left out.
 
 Output (data/processed/dashboard/planet/), read by the Alerts page:
-  planet_scenes.csv        site, date, scene, satellite, clear share, pit area
-  planet_new_ground.csv    new open ground between consecutive clear scenes
-  <site>_latest.jpg        previous and latest clear scene side by side, new ground outlined
+  planet_scenes.csv        site, date, scene, satellite, clear share, pit area (steady, image alone), note
+  planet_new_ground.csv    pit growth between consecutive usable images
+  <site>_latest.jpg        previous and latest usable image side by side, pit growth outlined
   <site>_planet.gif        the last GIF_FRAMES clear scenes
 Kept for later runs: data/processed/planet/orders.csv, masks/<site>/*.npz, views/<site>/*.jpg.
 Nothing here has been checked on the ground.
@@ -72,7 +73,9 @@ BARE_NDVI = 0.3
 WATER_NDWI = 0.1
 SITE_CLEAR = 0.85           # a scene counts for a site when this share of its square is clear
 NEW_MIN_HA = 0.1
-TOUCH_M = 30                # new ground within this distance of the pit counts as pit growth
+STEADY_N, STEADY_OF = 3, 0.5   # the pit: open in at least half of the last 3 usable images (one image
+                               # alone under-reads it after rain, when grass greens the pit floor)
+BAD_NDVI_MEDIAN = 0.85      # a scene whose median NDVI is above this has faulty colours (seen once)
 SEED_M = 40
 GIF_FRAMES = 24
 CREDIT = "Image © {year} Planet Labs PBC"
@@ -436,12 +439,16 @@ def load_masks(key):
         z = np.load(f)
         n = int(z["n"])
         clear = np.unpackbits(z["clear"])[: n * n].reshape(n, n).astype(bool)
+        extra = {}
         if "ndvi" in z:
             open_ = open_ground(clear, z["ndvi"], z["ndwi"])
+            v = z["ndvi"][z["ndvi"] < 255]
+            extra["ndvi_median"] = float(np.median(v)) / 127 - 1 if v.size else 0.5
         else:   # scenes saved before the indices were kept
             open_ = np.unpackbits(z["open"])[: n * n].reshape(n, n).astype(bool)
         day, item = f.stem.split("_", 1)
-        rows.append(dict(date=day, item_id=item, clear=clear, open=open_, view=STORE / "views" / key / f"{f.stem}.jpg"))
+        rows.append(dict(date=day, item_id=item, clear=clear, open=open_, view=STORE / "views" / key / f"{f.stem}.jpg",
+                         **extra))
     return rows
 
 
@@ -485,52 +492,62 @@ def rebuild():
         good = []
         for sc in scenes:
             share = float(sc["clear"].mean())
-            pit = pit_mask(sc["open"], site) if share >= SITE_CLEAR else None
-            sc["pit"] = pit
-            scene_rows.append(dict(site=key, date=sc["date"], item_id=sc["item_id"],
-                                   satellite=instruments.get(sc["item_id"], ""), clear_share=round(share, 2),
-                                   pit_ha=round(float(pit.sum() * px_ha), 2) if pit is not None else np.nan))
-            if pit is not None:
+            note = ""
+            if share < SITE_CLEAR:
+                note = "too cloudy"
+            elif sc.get("ndvi_median", 0.5) > BAD_NDVI_MEDIAN:
+                note = "faulty colours"
+            sc["pit"] = pit_mask(sc["open"], site) if not note else None
+            sc["row"] = dict(site=key, date=sc["date"], item_id=sc["item_id"],
+                             satellite=instruments.get(sc["item_id"], ""), clear_share=round(share, 2),
+                             pit_ha_image=round(float(sc["pit"].sum() * px_ha), 2) if sc["pit"] is not None else np.nan,
+                             pit_ha=np.nan, note=note)
+            scene_rows.append(sc["row"])
+            if not note:
                 good.append(sc)
+        # steady outline: open in at least STEADY_OF of the last STEADY_N usable images where the pixel was clear
+        for i, sc in enumerate(good):
+            win = good[max(0, i - STEADY_N + 1): i + 1]
+            n_clear = sum(w["clear"].astype(int) for w in win)
+            n_open = sum(w["open"].astype(int) for w in win)
+            need = np.ceil(STEADY_OF * n_clear)
+            steady = (n_clear > 0) & (n_open >= np.maximum(need, 1))
+            sc["steady"] = pit_mask(steady, site)
+            sc["row"]["pit_ha"] = round(float(sc["steady"].sum() * px_ha), 2)
+            sc["new"] = np.zeros_like(steady)
         for prev, cur in zip(good, good[1:]):
-            both = prev["clear"] & cur["clear"]
-            new = ndimage.binary_opening(cur["open"] & ~prev["open"] & both, np.ones((3, 3)))
-            lab, nlab = ndimage.label(new, np.ones((3, 3)))
-            near_pit = ndimage.binary_dilation(prev["pit"], iterations=max(1, TOUCH_M // PX_M))
+            grow = ndimage.binary_opening(cur["steady"] & ~prev["steady"], np.ones((3, 3)))
+            lab, _ = ndimage.label(grow, np.ones((3, 3)))
             for i, sl in enumerate(ndimage.find_objects(lab), 1):
                 patch = lab[sl] == i
                 ha = patch.sum() * px_ha
                 if ha < NEW_MIN_HA:
                     continue
+                cur["new"][sl] |= patch
                 rr, cc = np.nonzero(patch)
                 lat, lon = lonlat_of(site, cc.mean() + sl[1].start, rr.mean() + sl[0].start)
-                touches = bool((near_pit[sl] & patch).any())
-                in_field = float(fields[sl][patch].mean()) >= 0.5
                 new_rows.append(dict(site=key, before=prev["date"], after=cur["date"], lat=round(lat, 6),
                                      lon=round(lon, 6), area_ha=round(ha, 2),
-                                     kind="pit growth" if touches else "likely harvest" if in_field
-                                     else "new bare patch"))
-            cur["new"] = lab > 0
+                                     in_field=bool(fields[sl][patch].mean() >= 0.5)))
         if len(good) >= 2:
             prev, cur = good[-2], good[-1]
-            a = outline_img(Image.open(prev["view"]).convert("RGB"), prev["pit"], (255, 220, 0))
-            b = outline_img(Image.open(cur["view"]).convert("RGB"), cur["new"] & ~prev["pit"], (255, 40, 40))
-            b = outline_img(Image.fromarray(b), prev["pit"], (255, 220, 0))   # yellow: the pit before
+            a = outline_img(Image.open(prev["view"]).convert("RGB"), prev["steady"], (255, 220, 0))
+            b = outline_img(Image.open(cur["view"]).convert("RGB"), cur["new"], (255, 40, 40))
+            b = outline_img(Image.fromarray(b), prev["steady"], (255, 220, 0))   # yellow: the pit before
             gap = np.full((a.shape[0], 8, 3), 255, np.uint8)
             Image.fromarray(np.hstack([a, gap, b])).save(OUT_DIR / f"{key}_latest.jpg", quality=85)
         frames = []
         for sc in good[-GIF_FRAMES:]:
-            im = Image.fromarray(outline_img(Image.open(sc["view"]).convert("RGB"), sc["pit"], (255, 40, 40)))
+            im = Image.fromarray(outline_img(Image.open(sc["view"]).convert("RGB"), sc["steady"], (255, 40, 40)))
             frames.append(im.resize((500, 500), Image.LANCZOS).convert("P", palette=Image.Palette.ADAPTIVE))
         if frames:
             frames[0].save(OUT_DIR / f"{key}_planet.gif", save_all=True, append_images=frames[1:],
                            duration=900, loop=0)
-    pd.DataFrame(scene_rows, columns=["site", "date", "item_id", "satellite", "clear_share", "pit_ha"]).sort_values(
-        ["site", "date"]).to_csv(SCENES_CSV, index=False)
-    pd.DataFrame(new_rows, columns=["site", "before", "after", "lat", "lon", "area_ha", "kind"]).sort_values(
+    cols = ["site", "date", "item_id", "satellite", "clear_share", "pit_ha", "pit_ha_image", "note"]
+    pd.DataFrame(scene_rows, columns=cols).sort_values(["site", "date"]).to_csv(SCENES_CSV, index=False)
+    pd.DataFrame(new_rows, columns=["site", "before", "after", "lat", "lon", "area_ha", "in_field"]).sort_values(
         ["site", "after", "area_ha"], ascending=[True, False, False]).to_csv(NEW_CSV, index=False)
-    print(f"wrote {SCENES_CSV.relative_to(PROCESSED.parent.parent)} ({len(scene_rows)} rows), "
-          f"{NEW_CSV.name} ({len(new_rows)} patches)", flush=True)
+    print(f"wrote {SCENES_CSV.name} ({len(scene_rows)} rows), {NEW_CSV.name} ({len(new_rows)} patches)", flush=True)
 
 
 def reprocess():

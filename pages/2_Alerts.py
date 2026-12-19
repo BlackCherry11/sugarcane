@@ -243,23 +243,27 @@ if os.path.exists(f"{PLANET}/planet_scenes.csv"):
             m1.metric("Latest clear image", p.date.iloc[-1])
             m2.metric("Pit area then", f"{p.pit_ha.iloc[-1]:.1f} ha",
                       f"{p.pit_ha.iloc[-1] - p.pit_ha.iloc[-2]:+.1f} ha since {p.date.iloc[-2]}" if len(p) > 1 else None)
-            m3.metric("Clear images so far", len(p))
+            m3.metric("Usable images so far", len(p))
             c1, c2 = st.columns([1.4, 1])
             latest = f"{PLANET}/{pkey}_latest.jpg"
             if os.path.exists(latest):
-                c1.image(latest, caption="The two latest clear images, 2 km across, north up. Yellow: the pit in "
-                                         "the earlier image. Red: ground that became bare or flooded since.")
+                c1.image(latest, caption="The two latest usable images, 2 km across, north up. Yellow: the pit at "
+                                         "the earlier image. Red: where the pit grew since.")
             gif = f"{PLANET}/{pkey}_planet.gif"
             if os.path.exists(gif):
-                c2.image(gif, caption="The latest clear images in order. Red: the pit in each image.")
-            chart = p.assign(date=pd.to_datetime(p.date)).set_index("date")[["pit_ha"]]
-            st.line_chart(chart.rename(columns={"pit_ha": "pit area (ha), PlanetScope"}), height=240)
+                c2.image(gif, caption="The usable images in order. Red: the pit at each image.")
+            chart = p.assign(date=pd.to_datetime(p.date)).set_index("date")
+            cols = {"pit_ha": "pit (ha), bare in 2 of the last 3 images", "pit_ha_image": "bare in that image alone (ha)"}
+            st.line_chart(chart.rename(columns=cols)[[c for c in cols.values() if c in chart.rename(columns=cols)]],
+                          height=260)
+            st.caption("One image alone under-reads the pit after rain, when grass greens its floor, so the "
+                       "pit area counts ground that was bare or under water in at least half of the last "
+                       "three usable images.")
         else:
             st.info("No PlanetScope image clear enough over this site yet.")
         mine = newg[newg.site == pkey] if len(newg) else newg
         if len(mine):
-            st.caption("New bare or flooded ground between consecutive clear images (0.1 ha or more). "
-                       "Inside the estate fields it is most likely a harvest.")
+            st.caption("Where the pit grew between consecutive usable images (patches of 0.1 ha or more).")
             st.dataframe(mine.drop(columns="site"), width="stretch", hide_index=True,
                          column_config={"area_ha": st.column_config.NumberColumn("ha", format="%.2f")})
         st.caption("PlanetScope imagery comes through Planet's Education and Research program, which releases "
