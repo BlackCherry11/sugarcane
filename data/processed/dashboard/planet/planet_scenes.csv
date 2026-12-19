@@ -1,0 +1,5 @@
+site,date,item_id,satellite,clear_share,pit_ha
+north_pit,2026-08-13,20260813_083539_92_250b,PSB.SD,0.86,30.16
+north_pit,2026-10-28,20261028_074550_85_256e,PSB.SD,1.0,10.87
+south_cluster,2026-08-13,20260813_083539_92_250b,PSB.SD,0.92,2.73
+south_cluster,2026-10-28,20261028_074550_85_256e,PSB.SD,0.95,3.87

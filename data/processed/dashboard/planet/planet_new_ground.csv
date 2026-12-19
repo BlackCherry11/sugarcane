@@ -1,0 +1,20 @@
+site,before,after,lat,lon,area_ha,kind
+north_pit,2026-08-13,2026-10-28,-5.962867,39.222998,0.83,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.96485,39.224842,0.59,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.961479,39.223931,0.55,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.963971,39.223083,0.45,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.962467,39.222218,0.41,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.966108,39.223976,0.36,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.963159,39.224455,0.3,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.963587,39.223564,0.22,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.960403,39.224052,0.21,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.963599,39.22474,0.2,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.96763,39.220191,0.15,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.965817,39.20954,0.11,new bare patch
+north_pit,2026-08-13,2026-10-28,-5.974237,39.207182,0.1,new bare patch
+south_cluster,2026-08-13,2026-10-28,-5.98357,39.221796,0.87,new bare patch
+south_cluster,2026-08-13,2026-10-28,-5.985453,39.221419,0.29,new bare patch
+south_cluster,2026-08-13,2026-10-28,-5.986583,39.209301,0.17,new bare patch
+south_cluster,2026-08-13,2026-10-28,-5.989959,39.217317,0.12,new bare patch
+south_cluster,2026-08-13,2026-10-28,-5.98305,39.215729,0.1,new bare patch
+south_cluster,2026-08-13,2026-10-28,-5.984083,39.217319,0.1,new bare patch
