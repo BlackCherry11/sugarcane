@@ -62,7 +62,7 @@ RECENT_WEEKS = 12
 HISTORY_START = "2017-01"
 MONTHLY_KM2 = int(os.environ.get("PLANET_MONTHLY_KM2") or 2000)
 KM2_PER_SCENE = 100         # minimum charge per clipped scene
-MAX_SCENES_PER_RUN = 20
+MAX_SCENES_PER_RUN = int(os.environ.get("PLANET_MAX_SCENES") or 20)
 MIN_CLEAR = 85              # % of our area clear of cloud, haze and shadow
 SCENE_CLOUD_MAX = 0.3       # skip scenes more than 30% cloudy overall before asking about our area
 COVER_SHARE = 0.98          # the scene must cover this share of the clip area
@@ -190,11 +190,11 @@ def aoi_clear(s, item_id, aoi):
     None when the estimate is not available."""
     url = f"{API}/data/v1/item-types/PSScene/items/{item_id}/coverage?mode=UDM2&band=clear"
     try:
-        for _ in range(6):
+        for _ in range(3):
             r = call(s, "POST", url, json={"geometry": aoi})
             if r.get("status", "complete") == "complete" and r.get("clear_percent") is not None:
                 return float(r["clear_percent"])
-            time.sleep(5)
+            time.sleep(3)
     except Exception as e:  # noqa: BLE001 - the scene's own clear share is the fallback
         print(f"  coverage estimate failed for {item_id}: {e}", flush=True)
     return None
@@ -317,14 +317,14 @@ def plan(s, today, ledger, budget_km2):
         if len(picks) >= n_max:
             break
         c = cands[(cands.acquired >= str(start)) & (cands.acquired <= str(end))]
-        c = c.sort_values("scene_clear", ascending=False).head(4)
+        c = c.sort_values("scene_clear", ascending=False).head(3)
         best = None
         for r in c.itertuples():
             est = aoi_clear(s, r.item_id, aoi)
             clear = est if est is not None else r.scene_clear
             if clear >= MIN_CLEAR and (best is None or clear > best[1]):
                 best = (r, clear)
-            if est is not None and est >= 98:
+            if est is not None and est >= 95:
                 break
         if best:
             r, clear = best

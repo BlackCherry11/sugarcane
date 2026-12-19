@@ -1,5 +1,6 @@
 # Sharper look at the two biggest sand-pit sites with PlanetScope 3 m imagery
-# (scripts/sugarcane/planet_pits.py). Runs every Monday, when the script changes, or on demand.
+# (scripts/sugarcane/planet_pits.py). Runs every Monday or on demand; a push of the script only
+# plans the orders (uses no quota).
 # Needs the PL_API_KEY secret (Planet account page > My Settings > API key). Optional variable
 # PLANET_MONTHLY_KM2 caps the quota this uses per calendar month (default 2000 of the 3000 km2).
 name: PlanetScope pit check
@@ -18,6 +19,10 @@ on:
         description: "Only plan the orders (uses no quota)"
         type: boolean
         default: false
+      max_scenes:
+        description: "Most scenes to order in this run (100 km2 of quota each)"
+        type: string
+        default: "20"
 
 permissions:
   contents: write
@@ -58,10 +63,13 @@ jobs:
         env:
           PL_API_KEY: ${{ secrets.PL_API_KEY }}
           PLANET_MONTHLY_KM2: ${{ vars.PLANET_MONTHLY_KM2 }}
-        run: python scripts/sugarcane/planet_pits.py ${{ inputs.dry_run && '--dry-run' || '' }}
+          PLANET_MAX_SCENES: ${{ inputs.max_scenes }}
+          # a push only plans (no quota); the Monday run and manual runs order
+          DRY_RUN: ${{ (github.event_name == 'push' || inputs.dry_run) && '--dry-run' || '' }}
+        run: python scripts/sugarcane/planet_pits.py $DRY_RUN
 
       - name: Commit the results
-        if: steps.key.outputs.ok == 'true' && !inputs.dry_run
+        if: steps.key.outputs.ok == 'true' && github.event_name != 'push' && !inputs.dry_run
         run: |
           git config user.name "mahonda-watch"
           git config user.email "actions@users.noreply.github.com"
