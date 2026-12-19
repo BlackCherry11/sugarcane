@@ -1,0 +1,71 @@
+# Sharper look at the two biggest sand-pit sites with PlanetScope 3 m imagery
+# (scripts/sugarcane/planet_pits.py). Runs every Monday, when the script changes, or on demand.
+# Needs the PL_API_KEY secret (Planet account page > My Settings > API key). Optional variable
+# PLANET_MONTHLY_KM2 caps the quota this uses per calendar month (default 2000 of the 3000 km2).
+name: PlanetScope pit check
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - scripts/sugarcane/planet_pits.py
+      - .github/workflows/planet-pits.yml
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only plan the orders (uses no quota)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-watch
+  cancel-in-progress: false
+
+jobs:
+  planet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install requests rasterio geopandas shapely pyproj scipy pandas numpy pillow
+
+      - name: Check the key
+        id: key
+        env:
+          PL_API_KEY: ${{ secrets.PL_API_KEY }}
+        run: |
+          if [ -z "$PL_API_KEY" ]; then
+            echo "::notice::PL_API_KEY secret not set yet; skipping the Planet check"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+          cp config.example.py config.py
+
+      - name: Order and process new scenes
+        if: steps.key.outputs.ok == 'true'
+        env:
+          PL_API_KEY: ${{ secrets.PL_API_KEY }}
+          PLANET_MONTHLY_KM2: ${{ vars.PLANET_MONTHLY_KM2 }}
+        run: python scripts/sugarcane/planet_pits.py ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Commit the results
+        if: steps.key.outputs.ok == 'true' && !inputs.dry_run
+        run: |
+          git config user.name "mahonda-watch"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/processed/planet data/processed/dashboard/planet
+          git diff --cached --quiet && { echo "Nothing changed"; exit 0; }
+          git commit -m "data: PlanetScope pit check $(date -u +%Y-%m-%d)"
+          git pull --rebase && git push

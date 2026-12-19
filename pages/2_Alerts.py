@@ -227,6 +227,45 @@ if os.path.exists(f"{TIMELINE}/pit_timeline.csv"):
             st.download_button("📥 Download the pit growth timeline (PDF)", f.read(), "mahonda_pit_timeline.pdf",
                                "application/pdf")
 
+# ---------------------------------------------------------------- Sharper look (PlanetScope)
+PLANET = f"{D}/planet"
+if os.path.exists(f"{PLANET}/planet_scenes.csv"):
+    ps = pd.read_csv(f"{PLANET}/planet_scenes.csv")
+    if len(ps):
+        st.subheader("🛰️ Sharper look at the pits (PlanetScope, 3 m)")
+        pkey = st.radio("Site", list(TIMELINE_SITES), format_func=TIMELINE_SITES.get, horizontal=True,
+                        key="planet_site")
+        p = ps[(ps.site == pkey) & ps.pit_ha.notna()].sort_values("date")
+        newg = pd.read_csv(f"{PLANET}/planet_new_ground.csv") if os.path.exists(
+            f"{PLANET}/planet_new_ground.csv") else pd.DataFrame()
+        if len(p):
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Latest clear image", p.date.iloc[-1])
+            m2.metric("Pit area then", f"{p.pit_ha.iloc[-1]:.1f} ha",
+                      f"{p.pit_ha.iloc[-1] - p.pit_ha.iloc[-2]:+.1f} ha since {p.date.iloc[-2]}" if len(p) > 1 else None)
+            m3.metric("Clear images so far", len(p))
+            c1, c2 = st.columns([1.4, 1])
+            latest = f"{PLANET}/{pkey}_latest.jpg"
+            if os.path.exists(latest):
+                c1.image(latest, caption="The two latest clear images, 2 km across, north up. Yellow: the pit in "
+                                         "the earlier image. Red: ground that became bare or flooded since.")
+            gif = f"{PLANET}/{pkey}_planet.gif"
+            if os.path.exists(gif):
+                c2.image(gif, caption="The latest clear images in order. Red: the pit in each image.")
+            chart = p.assign(date=pd.to_datetime(p.date)).set_index("date")[["pit_ha"]]
+            st.line_chart(chart.rename(columns={"pit_ha": "pit area (ha), PlanetScope"}), height=240)
+        else:
+            st.info("No PlanetScope image clear enough over this site yet.")
+        mine = newg[newg.site == pkey] if len(newg) else newg
+        if len(mine):
+            st.caption("New bare or flooded ground between consecutive clear images (0.1 ha or more). "
+                       "Inside the estate fields it is most likely a harvest.")
+            st.dataframe(mine.drop(columns="site"), width="stretch", hide_index=True,
+                         column_config={"area_ha": st.column_config.NumberColumn("ha", format="%.2f")})
+        st.caption("PlanetScope imagery comes through Planet's Education and Research program, which releases "
+                   "each image 30 days after it is taken, so the newest image here is about a month old. "
+                   "Images © Planet Labs PBC. Not checked on the ground.")
+
 # ---------------------------------------------------------------- List + downloads
 st.subheader(f"📋 Check list ({len(view)} spots)")
 table = view.assign(checked=view.alert_id.isin(checked))[
