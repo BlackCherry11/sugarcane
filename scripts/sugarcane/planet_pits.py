@@ -422,7 +422,9 @@ def process(item, paths):
         np.savez_compressed(STORE / "masks" / key / f"{day}_{item['item_id']}.npz",
                             clear=np.packbits(valid), open=np.packbits(open_), n=valid.shape[0],
                             ndvi=np.where(valid, q8(ndvi), 255).astype(np.uint8),
-                            ndwi=np.where(valid, q8(ndwi), 255).astype(np.uint8))
+                            ndwi=np.where(valid, q8(ndwi), 255).astype(np.uint8),
+                            vis=np.where(valid, np.clip(np.round((b + g + r) / 3 / 10000 * 508), 0, 254),
+                                         255).astype(np.uint8))   # visible brightness, 0..0.5 reflectance
         img = Image.fromarray(rgb_view(sr))
         label(img, f"{day}  PlanetScope 3 m   {CREDIT.format(year=day[:4])}")
         img.save(STORE / "views" / key / f"{day}_{item['item_id']}.jpg", quality=82)
